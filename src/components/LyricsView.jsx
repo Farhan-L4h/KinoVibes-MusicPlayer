@@ -220,6 +220,7 @@ const LyricsView = ({ compact = false }) => {
               const passed = i < activeIndex;
               const dist = Math.abs(i - activeIndex);
               const band = active ? 'active' : dist <= 2 ? 'near' : dist <= 4 ? 'mid' : 'far';
+              let wordIndex = 0;
               return (
                 <button
                   key={`${line.timeMs}-${i}`}
@@ -232,7 +233,19 @@ const LyricsView = ({ compact = false }) => {
                   data-band={band}
                   aria-current={active ? 'true' : undefined}
                 >
-                  {line.text}
+                  {line.text.split(/(\s+)/).map((part, partIndex) => {
+                    if (!part.trim()) return part;
+                    const delay = Math.min(wordIndex++, 5) * 32;
+                    return (
+                      <span
+                        key={partIndex}
+                        className="kv-lyric-word"
+                        style={{ animationDelay: `${delay}ms` }}
+                      >
+                        {part}
+                      </span>
+                    );
+                  })}
                 </button>
               );
             })}
