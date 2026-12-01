@@ -20,9 +20,22 @@ const LyricsView = ({ compact = false }) => {
   const [offset, setOffset] = useState(0);
   const containerRef = useRef(null);
   const lineRefs = useRef([]);
+  const scrollAnimation = useRef({ frame: 0, target: 0, lastTime: 0 });
   const manualScrollAt = useRef(0);
   const requestId = useRef(0);
   const [follow, setFollow] = useState(true);
+
+  const stopScrollAnimation = useCallback(() => {
+    const animation = scrollAnimation.current;
+    if (animation.frame) window.cancelAnimationFrame(animation.frame);
+    animation.frame = 0;
+    animation.lastTime = 0;
+  }, []);
+
+  const pauseAutoFollow = useCallback(() => {
+    stopScrollAnimation();
+    setFollow(false);
+  }, [stopScrollAnimation]);
 
   const load = useCallback(
     async (force = false) => {
@@ -59,16 +72,49 @@ const LyricsView = ({ compact = false }) => {
   }, [track?.id, load]);
 
   useEffect(() => {
-    if (!follow || activeIndex < 0 || !lyrics?.synced?.length) return;
+    if (!follow || activeIndex < 0 || !lyrics?.synced?.length) {
+      stopScrollAnimation();
+      return;
+    }
     const container = containerRef.current;
     const el = lineRefs.current[activeIndex];
-    if (!container || !el) return;
+    if (!container || !el) {
+      stopScrollAnimation();
+      return;
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    container.scrollTo({
-      top: el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2,
-      behavior: reduced ? 'auto' : 'smooth',
-    });
-  }, [activeIndex, lyrics, follow]);
+    const target = el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
+    const animation = scrollAnimation.current;
+    animation.target = target;
+
+    if (reduced) {
+      stopScrollAnimation();
+      container.scrollTop = target;
+      return;
+    }
+    if (animation.frame) return;
+
+    animation.lastTime = performance.now();
+    const tick = (time) => {
+      const current = scrollAnimation.current;
+      const elapsed = Math.min(time - current.lastTime, 32);
+      current.lastTime = time;
+      const remaining = current.target - container.scrollTop;
+
+      if (Math.abs(remaining) < 0.5) {
+        container.scrollTop = current.target;
+        current.frame = 0;
+        current.lastTime = 0;
+        return;
+      }
+
+      container.scrollTop += remaining * (1 - Math.exp(-elapsed / 220));
+      current.frame = window.requestAnimationFrame(tick);
+    };
+    animation.frame = window.requestAnimationFrame(tick);
+  }, [activeIndex, lyrics, follow, stopScrollAnimation]);
+
+  useEffect(() => () => stopScrollAnimation(), [stopScrollAnimation]);
 
   const changeOffset = (delta) => {
     if (!track) return;
@@ -173,9 +219,9 @@ const LyricsView = ({ compact = false }) => {
       <Ambient url={track?.albumArt} opacity={0.8} />
       <div
         ref={containerRef}
-        onWheel={() => setFollow(false)}
-        onTouchStart={() => setFollow(false)}
-        onKeyDown={(e) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) setFollow(false); }}
+        onWheel={pauseAutoFollow}
+        onTouchStart={pauseAutoFollow}
+        onKeyDown={(e) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(e.key)) pauseAutoFollow(); }}
         tabIndex={0}
         role="region"
         aria-label="Lirik lagu"
@@ -235,7 +281,7 @@ const LyricsView = ({ compact = false }) => {
                 >
                   {line.text.split(/(\s+)/).map((part, partIndex) => {
                     if (!part.trim()) return part;
-                    const delay = Math.min(wordIndex++, 5) * 32;
+                    const delay = Math.min(wordIndex++, 5) * 18;
                     return (
                       <span
                         key={partIndex}
