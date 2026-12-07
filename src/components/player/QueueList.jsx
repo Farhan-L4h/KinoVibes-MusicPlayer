@@ -8,21 +8,23 @@ import EqBars from '../ui/EqBars';
 const Row = ({ track, active, playing, onPlay, onRemove, removeLabel, reorder }) => (
   <div
     className={cn(
-      'kv-queue-row flex items-center gap-2 rounded-kv border px-2.5 py-2 transition-colors',
-      active ? 'border-kv-line bg-kv-muted' : 'border-transparent hover:bg-kv-muted'
+      'kv-queue-row flex items-center gap-2 rounded-full border px-3 py-2 transition-colors',
+      active ? 'border-transparent bg-kv-ink text-kv-panel' : 'border-transparent hover:bg-kv-surface-muted'
     )}
   >
     <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-      <span className="block h-9 w-9 shrink-0 overflow-hidden rounded-md bg-kv-surface-muted">
+      <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-full bg-kv-surface-muted ring-1 ring-black/10">
         <TrackArt src={track.albumArt} videoId={track.videoId} small placeholderSize={14} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{track.title}</span>
-        <span className="block truncate font-mono text-xs text-kv-ink-muted">{track.artist}</span>
+        <span className={cn('block truncate font-mono text-xs', active ? 'opacity-75' : 'text-kv-ink-muted')}>
+          {track.artist}
+        </span>
       </span>
       {active && <EqBars playing={playing} />}
     </button>
-    <span className="w-11 shrink-0 text-right font-mono text-xs tabular-nums text-kv-ink-muted">
+    <span className={cn('w-11 shrink-0 text-right font-mono text-xs tabular-nums', active ? 'opacity-75' : 'text-kv-ink-muted')}>
       {formatTime(track.duration)}
     </span>
     {(reorder || onRemove) && (
@@ -79,25 +81,32 @@ const QueueList = () => {
     useMusicStore.getState();
 
   const upNext = playlist.slice(currentIndex + 1);
-  const empty = queue.length === 0 && upNext.length === 0 && autoplayQueue.length === 0;
+  const empty = !currentTrack && queue.length === 0 && upNext.length === 0 && autoplayQueue.length === 0;
+  const totalCount = (currentTrack ? 1 : 0) + queue.length + upNext.length;
+  const totalSec =
+    (currentTrack?.duration || 0) +
+    queue.reduce((s, t) => s + (t.duration || 0), 0) +
+    upNext.reduce((s, t) => s + (t.duration || 0), 0);
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="kv-mono-label">Up Next</h3>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="font-mono text-[11px] text-kv-ink-muted">
+          {totalCount} lagu{totalSec > 0 ? ` · ${formatTime(totalSec)}` : ''}
+        </span>
         <button
           type="button"
           onClick={toggleAutoplay}
           aria-pressed={autoplay}
           title="Putar lagu terkait otomatis setelah antrean habis"
           className={cn(
-            'flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest transition-colors',
+            'flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-widest transition-colors',
             autoplay
               ? 'border-kv-ink bg-kv-ink text-kv-panel'
               : 'border-kv-line text-kv-ink-muted hover:border-kv-ink hover:text-kv-ink'
           )}
         >
-          <Radio size={13} /> Autoplay {autoplay ? 'on' : 'off'}
+          <Radio size={12} /> Autoplay {autoplay ? 'on' : 'off'}
         </button>
       </div>
 
@@ -113,6 +122,17 @@ const QueueList = () => {
         />
       ) : (
         <>
+          {currentTrack && (
+            <section>
+              <h3 className="kv-mono-label mb-1.5 px-1">Sedang diputar</h3>
+              <Row
+                track={currentTrack}
+                active
+                playing={isPlaying}
+                onPlay={() => useMusicStore.getState().togglePlay()}
+              />
+            </section>
+          )}
           {queue.length > 0 && (
             <section>
               <div className="mb-2 flex items-center justify-between">

@@ -7,6 +7,7 @@ import { useArtColors } from '../hooks/useArtColors';
 // panel. Without art the vars clear to transparent and the deck stays monochrome.
 export default function GlobalAmbient() {
   const art = useMusicStore((s) => s.currentTrack?.albumArt);
+  const isPlaying = useMusicStore((s) => s.isPlaying);
   const colors = useArtColors(art);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export default function GlobalAmbient() {
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <div
         className="kv-mesh"
+        data-paused={!isPlaying || undefined}
         style={{
           '--mesh-a': colors?.a,
           '--mesh-b': colors?.b,

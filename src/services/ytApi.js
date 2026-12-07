@@ -96,39 +96,53 @@ export const ytItemToTrack = (item) => ({
   audioUrl: null,
 });
 
-export const searchYouTube = async (query, type = 'song', limit = 20, { signal } = {}) => {
+export const searchYouTube = async (query, type = 'song', limit = 20, { signal, scope = 'search' } = {}) => {
   if (signal?.aborted) throw signal.reason;
-  const key = `search:${type}:${query}:${limit}`;
-  const hit = cached(key);
-  if (hit) return hit;
+  const cacheKey = `search:${type}:${query}:${limit}`;
+  const reqKey = scope;
+  const hit = cached(cacheKey);
+  if (hit) {
+    controllers.get(reqKey)?.abort();
+    controllers.delete(reqKey);
+    return hit;
+  }
 
-  const controller = beginRequest(key);
+  const controller = beginRequest(reqKey);
   try {
     const params = new URLSearchParams({ q: query, type, limit: String(limit) });
     const { res, body } = await requestJson(`/api/yt-search?${params}`, controller, signal);
     if (controller.signal.aborted) throw controller.signal.reason;
     if (!res.ok) throw new Error(body.error || 'Pencarian YouTube gagal.');
-    return remember(key, dedupeItems(body.items || []));
+    return remember(cacheKey, dedupeItems(body.items || []));
   } finally {
-    endRequest(key, controller);
+    endRequest(reqKey, controller);
   }
 };
 
 export const suggestYouTube = async (query, { signal } = {}) => {
   if (signal?.aborted) throw signal.reason;
-  if (!query || query.length < 2) return [];
-  const key = `suggest:${query}`;
-  const hit = cached(key);
-  if (hit) return hit;
+  const reqKey = 'suggest';
+  if (!query || query.length < 2) {
+    controllers.get(reqKey)?.abort();
+    controllers.delete(reqKey);
+    return [];
+  }
+  const cacheKey = `suggest:${query}`;
+  const hit = cached(cacheKey);
+  if (hit) {
+    controllers.get(reqKey)?.abort();
+    controllers.delete(reqKey);
+    return hit;
+  }
 
-  const controller = beginRequest(key);
+  const controller = beginRequest(reqKey);
   try {
     const { res, body } = await requestJson(`/api/yt-suggest?q=${encodeURIComponent(query)}`, controller, signal);
     if (controller.signal.aborted) throw controller.signal.reason;
     if (!res.ok) return [];
-    return remember(key, body.suggestions || []);
+    return remember(cacheKey, body.suggestions || []);
   } finally {
-    endRequest(key, controller);
+    endRequest(reqKey, controller);
   }
 };
 

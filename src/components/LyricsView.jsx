@@ -13,25 +13,62 @@ import { cn } from '../lib/utils';
 
 const clamp01 = (n) => (n < 0 ? 0 : n > 1 ? 1 : n);
 
-// The active line is split into one span per character so each one can light up
-// on its own. Words stay grouped so wrapping still happens on word boundaries.
-const LyricCharacters = ({ text }) => (
-  <>
-    {text.split(/(\s+)/).map((chunk, i) => {
-      if (!chunk) return null;
-      if (/^\s+$/.test(chunk)) return chunk;
-      return (
-        <span key={i} className="kv-lyric-word">
-          {Array.from(chunk).map((char, j) => (
-            <span key={j} className="kv-char" data-kv-char>
-              {char}
+// Metrolist Expressive word-by-word rendering:
+// Splits the active line into word spans (preserving spaces so natural wrapping works)
+// instead of per-character spans. Word-level spans cut DOM nodes by ~5x and enable
+// smooth left-to-right gradient sweep, subtle spring float (--kv-wy) and word glow.
+const LyricExpressiveWords = ({ line, nextTimeMs }) => {
+  if (line.words?.length) {
+    return (
+      <>
+        {line.words.map((w, idx) => (
+          <span key={idx}>
+            {idx > 0 ? ' ' : ''}
+            <span
+              className="kv-lyric-word"
+              data-kv-word
+              data-start={w.startMs}
+              data-end={w.endMs}
+            >
+              {w.text}
             </span>
-          ))}
-        </span>
-      );
-    })}
-  </>
-);
+          </span>
+        ))}
+      </>
+    );
+  }
+
+  const tokens = line.text.split(/(\s+)/).filter(Boolean);
+  const wordTokens = tokens.filter((t) => !/^\s+$/.test(t));
+  const totalChars = Math.max(1, wordTokens.reduce((acc, w) => acc + w.length, 0));
+  const start = line.timeMs;
+  const span = Math.max(500, (nextTimeMs ?? start + 4200) - start);
+  // Leave a slight 8% tail cushion so the final word finishes lighting up cleanly before line switch
+  const usableSpan = span * 0.92;
+  let charCursor = 0;
+
+  return (
+    <>
+      {tokens.map((chunk, i) => {
+        if (/^\s+$/.test(chunk)) return chunk;
+        const wStart = start + (charCursor / totalChars) * usableSpan;
+        charCursor += chunk.length;
+        const wEnd = start + (charCursor / totalChars) * usableSpan;
+        return (
+          <span
+            key={i}
+            className="kv-lyric-word"
+            data-kv-word
+            data-start={Math.round(wStart)}
+            data-end={Math.round(Math.max(wStart + 140, wEnd))}
+          >
+            {chunk}
+          </span>
+        );
+      })}
+    </>
+  );
+};
 
 const LyricsView = ({ immersive = false }) => {
   const track = useMusicStore((s) => s.currentTrack);
@@ -138,10 +175,10 @@ const LyricsView = ({ immersive = false }) => {
 
   useEffect(() => () => stopScrollAnimation(), [stopScrollAnimation]);
 
-  // Karaoke fill: every character of the active line has its own left-to-right
-  // gradient (--kv-cf), written straight to the DOM so characters light up one
-  // by one like Metrolist. rAF interpolates between the 500 ms store ticks, so
-  // React never re-renders per frame.
+  // Metrolist Expressive word fill & spring float:
+  // Each word of the active line has a soft left-to-right sweep (--kv-wf), a gentle
+  // upward rise (--kv-wy) and subtle glow (--kv-wg) as the playhead sings through it.
+  // rAF only runs while playing and skips frames if document is hidden.
   useEffect(() => {
     if (state !== 'ready' || !lyrics?.synced?.length || !track) return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
@@ -151,25 +188,31 @@ const LyricsView = ({ immersive = false }) => {
     let baseTime = 0;
     let baseStamp = 0;
     let paintedEl = null;
-    let chars = [];
+    let words = [];
+    let timings = [];
     let values = [];
 
     const reset = () => {
-      for (const char of chars) char.style.removeProperty('--kv-cf');
-      chars = [];
+      for (const word of words) {
+        word.style.removeProperty('--kv-wf');
+        word.style.removeProperty('--kv-wy');
+        word.style.removeProperty('--kv-wg');
+      }
+      words = [];
+      timings = [];
       values = [];
       paintedEl = null;
     };
 
-    // React swaps the plain text of a line for per-character spans in the same
-    // commit that makes it active, but a frame can land before that happens. If
-    // no spans are found yet we leave paintedEl unset so the next frame retries
-    // instead of caching an empty list and never animating the line.
     const capture = (el) => {
-      const next = [...el.querySelectorAll('[data-kv-char]')];
+      const next = [...el.querySelectorAll('[data-kv-word]')];
       if (!next.length) return false;
       paintedEl = el;
-      chars = next;
+      words = next;
+      timings = next.map((w) => ({
+        start: Number(w.dataset.start) || 0,
+        end: Number(w.dataset.end) || 0,
+      }));
       values = new Array(next.length).fill(-1);
       return true;
     };
@@ -181,24 +224,32 @@ const LyricsView = ({ immersive = false }) => {
       if (paintedEl && paintedEl !== el) reset();
       if (!el || index < 0) return;
       if (paintedEl !== el && !capture(el)) return;
-      const start = lines[index].timeMs;
-      const end = lines[index + 1]?.timeMs ?? start + 5000;
-      const span = Math.max(400, end - start);
-      const total = chars.length;
-      if (!total) return;
-      const cursor = clamp01((timeMs - start) / span) * total;
-      for (let i = 0; i < total; i += 1) {
-        const raw = clamp01(cursor - i);
-        // Only the character under the playhead changes per frame, so writing
-        // the raw value costs one DOM write and keeps the fill continuous
-        // instead of snapping in eighths.
-        if (values[i] === raw) continue;
-        values[i] = raw;
-        chars[i].style.setProperty('--kv-cf', raw.toFixed(3));
+
+      for (let i = 0; i < words.length; i += 1) {
+        const { start, end } = timings[i];
+        const span = Math.max(120, end - start);
+        const progress = clamp01((timeMs - start) / span);
+        const quantized = Math.round(progress * 200) / 200;
+        if (values[i] === quantized) continue;
+        values[i] = quantized;
+
+        // Expressive curve: smooth ease-out fill, soft bell-curve float & glow while singing
+        const eased = 1 - Math.pow(1 - quantized, 1.5);
+        const bell = Math.sin(quantized * Math.PI);
+        const lift = -(bell * 2.4 + (quantized >= 1 ? 0.6 : 0));
+
+        const node = words[i];
+        node.style.setProperty('--kv-wf', eased.toFixed(3));
+        node.style.setProperty('--kv-wy', `${lift.toFixed(2)}px`);
+        node.style.setProperty('--kv-wg', bell.toFixed(2));
       }
     };
 
     const tick = () => {
+      if (document.hidden) {
+        raf = window.requestAnimationFrame(tick);
+        return;
+      }
       const store = useMusicStore.getState();
       if (store.currentTime !== lastTick) {
         lastTick = store.currentTime;
@@ -209,21 +260,23 @@ const LyricsView = ({ immersive = false }) => {
       const elapsed = store.isPlaying ? (performance.now() - baseStamp) / 1000 : 0;
       const timeMs = (baseTime + elapsed) * 1000 + getLyricsOffset(track.id) + (store.lyrics.baseOffsetMs || 0);
       paint(store, timeMs);
-      raf = window.requestAnimationFrame(tick);
+      if (store.isPlaying) {
+        raf = window.requestAnimationFrame(tick);
+      }
     };
 
-    // Paint once synchronously so a paused track still shows the correct sweep
-    // position before the first animation frame arrives.
     {
       const store = useMusicStore.getState();
       lastTick = store.currentTime;
       baseTime = store.currentTime;
       baseStamp = performance.now();
       paint(store, store.currentTime * 1000 + getLyricsOffset(track.id) + (store.lyrics?.baseOffsetMs || 0));
+      if (store.isPlaying) {
+        raf = window.requestAnimationFrame(tick);
+      }
     }
-    raf = window.requestAnimationFrame(tick);
     return () => {
-      window.cancelAnimationFrame(raf);
+      if (raf) window.cancelAnimationFrame(raf);
       reset();
     };
   }, [state, lyrics, track?.id, isPlaying]);
@@ -256,31 +309,68 @@ const LyricsView = ({ immersive = false }) => {
   const synced = lyrics?.synced?.length > 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5 px-1">
+    <div className="group/lyrics flex h-full min-h-0 flex-col gap-2">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-1.5 px-1 transition-opacity duration-200',
+          immersive && follow && 'opacity-35 hover:opacity-100 focus-within:opacity-100'
+        )}
+      >
         <button
           type="button"
           className={cn(
-            'flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-colors',
-            follow
-              ? 'border-kv-ink/15 bg-kv-ink/5 text-kv-ink'
-              : 'border-transparent text-kv-ink-muted hover:bg-kv-muted hover:text-kv-ink'
+            'flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-colors',
+            immersive
+              ? follow
+                ? 'border-white/15 bg-white/10 text-white'
+                : 'border-white/30 bg-white text-black'
+              : follow
+                ? 'border-kv-ink/15 bg-kv-ink/5 text-kv-ink'
+                : 'border-transparent text-kv-ink-muted hover:bg-kv-muted hover:text-kv-ink'
           )}
           aria-pressed={follow}
           onClick={() => setFollow(!follow)}
         >
-          {follow ? 'Jeda gulir otomatis' : 'Ikuti lirik'}
+          {follow ? 'Auto-scroll' : 'Ikuti lirik'}
         </button>
-        {lyrics?.source === 'user' && <Badge>Lirik kamu</Badge>}
-        {lyrics?.source === 'lrclib' && <Badge>LRCLIB</Badge>}
-        {synced ? <Badge tone="ink">Sync</Badge> : lyrics?.plain ? <Badge>Teks</Badge> : null}
-        <div className="ml-auto flex items-center">
+        {!immersive && lyrics?.source === 'user' && <Badge>Lirik kamu</Badge>}
+        {!immersive && lyrics?.source === 'lrclib' && <Badge>LRCLIB</Badge>}
+        {!immersive && (synced ? <Badge tone="ink">Sync</Badge> : lyrics?.plain ? <Badge>Teks</Badge> : null)}
+        <div className="ml-auto flex items-center gap-0.5">
+          {immersive && synced && (
+            <div className="mr-1 hidden items-center gap-0.5 rounded-full border border-white/10 bg-white/8 px-1.5 py-0.5 sm:flex">
+              <button
+                type="button"
+                onClick={() => changeOffset(-100)}
+                aria-label="Lirik lebih lambat 100 milidetik"
+                title="Offset -100ms"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+              >
+                <Minus size={11} />
+              </button>
+              <span className="min-w-[52px] text-center font-mono text-[10px] tabular-nums text-white/80">
+                {totalOffsetMs > 0 ? '+' : ''}{totalOffsetMs}ms
+              </span>
+              <button
+                type="button"
+                onClick={() => changeOffset(100)}
+                aria-label="Lirik lebih cepat 100 milidetik"
+                title="Offset +100ms"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/15 hover:text-white"
+              >
+                <Plus size={11} />
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => load(true)}
             aria-label="Muat ulang lirik"
             title="Muat ulang lirik"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-kv-ink-muted transition-colors hover:bg-kv-muted hover:text-kv-ink"
+            className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+              immersive ? 'text-white/65 hover:bg-white/12 hover:text-white' : 'text-kv-ink-muted hover:bg-kv-muted hover:text-kv-ink'
+            )}
           >
             <RefreshCw size={14} />
           </button>
@@ -289,7 +379,10 @@ const LyricsView = ({ immersive = false }) => {
             onClick={() => setEditing(true)}
             aria-label="Edit lirik manual"
             title="Edit lirik manual"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-kv-ink-muted transition-colors hover:bg-kv-muted hover:text-kv-ink"
+            className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+              immersive ? 'text-white/65 hover:bg-white/12 hover:text-white' : 'text-kv-ink-muted hover:bg-kv-muted hover:text-kv-ink'
+            )}
           >
             <Pencil size={14} />
           </button>
@@ -397,7 +490,11 @@ const LyricsView = ({ immersive = false }) => {
                     aria-current={active ? 'true' : undefined}
                   >
                     <span className="kv-lyric-text">
-                      {active ? <LyricCharacters text={line.text} /> : line.text}
+                      {active ? (
+                        <LyricExpressiveWords line={line} nextTimeMs={lyrics.synced[i + 1]?.timeMs} />
+                      ) : (
+                        line.text
+                      )}
                     </span>
                   </button>
                 );
