@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, Youtube, Library, Loader2, X, Clock3, Music2, Disc3, UserRound, ListPlus, AudioLines } from 'lucide-react';
 import { useAuthStore } from '../stores/auth';
 import { useMusicStore } from '../stores/music';
@@ -14,7 +14,7 @@ import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
 import ImportPlaylistModal from '../components/ImportPlaylistModal';
 import { TrackRowSkeleton, CardSkeleton } from '../components/ui/Skeleton';
-import { debounce } from '../lib/utils';
+import { debounce, cn } from '../lib/utils';
 
 const HISTORY_KEY = 'kv-searches';
 const EXPLORE = ['Pop Indonesia terbaru', 'Lo-fi beats', 'K-Pop hit', 'Indie lokal', 'Jazz santai', 'Rock klasik'];
@@ -79,6 +79,7 @@ const BrowseCard = ({ item, onClick }) => (
 
 const Search = () => {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
 
   const initialQ = params.get('q') || '';
@@ -93,6 +94,7 @@ const Search = () => {
   const [suggestions, setSuggestions] = useState([]);
   const [quickTracks, setQuickTracks] = useState([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeOption, setActiveOption] = useState(-1);
   const [history, setHistory] = useState(readHistory);
   const [importOpen, setImportOpen] = useState(false);
   const inputRef = useRef(null);
@@ -194,6 +196,23 @@ const Search = () => {
   const browseItems = src === 'yt' && (type === 'album' || type === 'artist') ? items : [];
   const gridMode = src === 'yt' && (type === 'album' || type === 'artist');
 
+  // Arrow keys walk the suggestion list so Enter never submits a half-typed
+  // query when the right song is already one keypress away.
+  const suggestionList = suggestions.slice(0, 4);
+  const optionCount = suggestionList.length + quickTracks.length;
+  const chooseOption = (index) => {
+    if (index < 0) return;
+    if (index < suggestionList.length) {
+      runSearch(suggestionList[index]);
+      return;
+    }
+    const item = quickTracks[index - suggestionList.length];
+    if (!item) return;
+    setSuggestOpen(false);
+    setActiveOption(-1);
+    useMusicStore.getState().playTrack(ytItemToTrack(item));
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <header>
@@ -220,12 +239,24 @@ const Search = () => {
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
+                setActiveOption(-1);
                 fetchSuggestions(e.target.value);
                 setSuggestOpen(true);
               }}
               onFocus={() => setSuggestOpen(true)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') setSuggestOpen(false);
+                if (e.key === 'Escape') { setSuggestOpen(false); setActiveOption(-1); return; }
+                if (!suggestOpen || optionCount === 0) return;
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setActiveOption((v) => (v + 1 >= optionCount ? 0 : v + 1));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setActiveOption((v) => (v <= 0 ? optionCount - 1 : v - 1));
+                } else if (e.key === 'Enter' && activeOption >= 0) {
+                  e.preventDefault();
+                  chooseOption(activeOption);
+                }
               }}
               placeholder="Judul lagu, artis, atau album…"
               aria-label="Kata kunci pencarian"
@@ -258,26 +289,31 @@ const Search = () => {
 
         {suggestOpen && (suggestions.length > 0 || quickTracks.length > 0) && (
           <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-kv border border-kv-line bg-kv-surface shadow-kv-lg sm:right-24">
-            {suggestions.slice(0, 4).map((s) => (
+            {suggestionList.map((s, i) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => runSearch(s)}
-                className="flex min-h-[44px] w-full items-center gap-2.5 border-b border-kv-line px-3.5 py-2 text-left text-sm last:border-b-0 hover:bg-kv-muted"
+                onMouseEnter={() => setActiveOption(i)}
+                className={cn(
+                  'flex min-h-[44px] w-full items-center gap-2.5 border-b border-kv-line px-3.5 py-2 text-left text-sm last:border-b-0 hover:bg-kv-muted',
+                  activeOption === i && 'bg-kv-muted'
+                )}
               >
                 <SearchIcon size={14} className="shrink-0 text-kv-ink-muted" />
                 <span className="truncate">{s}</span>
               </button>
             ))}
-            {quickTracks.map((item) => (
+            {quickTracks.map((item, i) => (
               <button
                 key={item.videoId}
                 type="button"
-                onClick={() => {
-                  setSuggestOpen(false);
-                  useMusicStore.getState().playTrack(ytItemToTrack(item));
-                }}
-                className="flex min-h-[52px] w-full items-center gap-3 border-b border-kv-line px-3.5 py-2 text-left last:border-b-0 hover:bg-kv-muted"
+                onClick={() => chooseOption(suggestionList.length + i)}
+                onMouseEnter={() => setActiveOption(suggestionList.length + i)}
+                className={cn(
+                  'flex min-h-[52px] w-full items-center gap-3 border-b border-kv-line px-3.5 py-2 text-left last:border-b-0 hover:bg-kv-muted',
+                  activeOption === suggestionList.length + i && 'bg-kv-muted'
+                )}
                 aria-label={`Putar ${item.title}`}
               >
                 <span className="block h-9 w-9 shrink-0 overflow-hidden rounded-md border border-kv-line bg-kv-muted">
@@ -440,7 +476,11 @@ const Search = () => {
               <BrowseCard
                 key={`${item.browseId || item.title}-${i}`}
                 item={item}
-                onClick={() => runSearch(type === 'artist' ? item.title : `${item.title} ${item.artist || ''}`.trim(), 'yt', 'song')}
+                onClick={() =>
+                  type === 'artist'
+                    ? navigate(`/artist/${encodeURIComponent(item.title)}`)
+                    : runSearch(`${item.title} ${item.artist || ''}`.trim(), 'yt', 'song')
+                }
               />
             ))}
           </div>

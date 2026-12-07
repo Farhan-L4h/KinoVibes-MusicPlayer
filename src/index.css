@@ -411,7 +411,7 @@
     mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 93%, transparent 100%);
   }
 
-  /* ---- immersive lyrics (Apple Music style) ---- */
+  /* ---- immersive lyrics (karaoke sweep) ---- */
   .kv-lyrics {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 86%, transparent 100%);
     mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 86%, transparent 100%);
@@ -433,10 +433,10 @@
     transform-origin: left center;
     text-shadow: 0 1px 14px rgb(0 0 0 / 0.4);
     transition:
-      opacity 760ms cubic-bezier(0.4, 0, 0.2, 1),
-      transform 760ms cubic-bezier(0.4, 0, 0.2, 1),
-      filter 760ms cubic-bezier(0.4, 0, 0.2, 1),
-      text-shadow 760ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 460ms cubic-bezier(0.4, 0, 0.2, 1),
+      transform 460ms cubic-bezier(0.4, 0, 0.2, 1),
+      filter 460ms cubic-bezier(0.4, 0, 0.2, 1),
+      text-shadow 460ms cubic-bezier(0.4, 0, 0.2, 1),
       background-color 200ms var(--kv-ease);
     cursor: pointer;
   }
@@ -454,23 +454,43 @@
     transform: scale(1.02);
     text-shadow: 0 1px 14px rgb(0 0 0 / 0.4), 0 0 32px rgba(255, 255, 255, 0.28);
   }
+  /* Karaoke, Metrolist style: the active line renders one span per character
+     (grouped in words so wrapping stays on word boundaries). Each character has
+     its own left-to-right gradient driven by --kv-cf (0..1), written from
+     requestAnimationFrame as playback reaches it, so the line lights up
+     character by character. */
+  .kv-lyric-text {
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    white-space: pre-wrap;
+  }
   .kv-lyric-word {
     display: inline-block;
+    white-space: pre;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .kv-lyric-line[data-active='true'] .kv-lyric-word {
-      animation: kv-lyric-word-arrive 760ms cubic-bezier(0.4, 0, 0.2, 1) both;
-    }
-
-    @keyframes kv-lyric-word-arrive {
-      from {
-        opacity: 0.7;
-        transform: translateY(0.08em) scale(0.995);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
+  .kv-char {
+    display: inline-block;
+    white-space: pre;
+    background-image: linear-gradient(
+      90deg,
+      var(--kv-lyric-ink) calc(var(--kv-cf, 1) * 100%),
+      color-mix(in srgb, var(--kv-lyric-ink) 40%, transparent) calc(var(--kv-cf, 1) * 100%)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    transform: translateY(calc((1 - var(--kv-cf, 1)) * 0.04em));
+  }
+  .kv-lyric-line[data-active='true'] {
+    text-shadow: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kv-char {
+      background-image: none;
+      -webkit-text-fill-color: var(--kv-lyric-ink);
+      color: var(--kv-lyric-ink);
+      transform: none;
     }
   }
   .kv-lyric-line[data-passed='true'] {
@@ -483,6 +503,74 @@
     filter: blur(0);
   }
 
+  /* ---- full player (Metrolist-inspired) ---- */
+  /* Immersive surface: always dark, whatever the app theme, so the cover's
+     ambient light and the lyrics keep their contrast. */
+  .kv-np {
+    --kv-bg: #0b0b0a;
+    --kv-panel: #101010;
+    --kv-surface: #1a1a18;
+    --kv-surface-muted: #232320;
+    --kv-ink: #f3f2ed;
+    --kv-ink-muted: #a3a29a;
+    --kv-line: #2c2c28;
+    --kv-line-strong: #f3f2ed;
+    --kv-lyric-ink: #f7f6f2;
+    color: var(--kv-ink);
+  }
+  /* Lyrics scale from their own column width (container query), so the full
+     player stays readable in a half-screen window as well as maximised. */
+  .kv-np .kv-lyrics {
+    container-type: inline-size;
+  }
+  .kv-np .kv-lyric-line {
+    font-size: clamp(1.15rem, 4.8cqw, 1.9rem);
+    line-height: 1.34;
+    padding: 0.32em 0.5em;
+    letter-spacing: -0.01em;
+    opacity: 0.4;
+  }
+  .kv-np .kv-lyric-line[data-band='mid'] { opacity: 0.52; }
+  .kv-np .kv-lyric-line[data-band='near'] { opacity: 0.68; }
+  .kv-np .kv-lyric-line[data-active='true'] { opacity: 1; }
+  .kv-np .kv-lyric-line[data-passed='true'] { opacity: 0.34; }
+
+  .kv-np-veil {
+    background:
+      radial-gradient(120% 90% at 18% 8%, rgb(0 0 0 / 0.42) 0%, rgb(0 0 0 / 0.2) 45%, transparent 75%),
+      linear-gradient(180deg, rgb(0 0 0 / 0.34) 0%, rgb(0 0 0 / 0.12) 34%, rgb(0 0 0 / 0.42) 100%);
+  }
+  .kv-np-title {
+    font-family: Archivo, ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.5rem, min(2.6vw, 3.4vh), 2.15rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+  .kv-np-switch {
+    border: 1px solid color-mix(in srgb, var(--kv-ink) 16%, transparent);
+    background: color-mix(in srgb, var(--kv-panel) 62%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .kv-np-switch-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--kv-ink-muted);
+    transition: background-color 160ms var(--kv-ease), color 160ms var(--kv-ease);
+  }
+  .kv-np-switch-btn.is-on {
+    background: var(--kv-ink);
+    color: var(--kv-panel);
+    font-weight: 700;
+  }
   .kv-mesh {
     position: absolute;
     inset: -20%;

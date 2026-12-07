@@ -10,6 +10,7 @@ import { updateMediaMetadata, updateMediaPosition, bindMediaActions, clearMediaS
 import { getLyricsOffset } from '../services/lyricsApi';
 import { findActiveLine } from '../lib/lrc';
 import { getRelatedYouTube, getRelatedByQuery } from '../services/ytApi';
+import { rankRecommendations, trackKey } from '../lib/recommend';
 import { toast } from './toast';
 
 const SESSION_KEY = 'kv-session';
@@ -105,10 +106,18 @@ const pushRecent = (track) => {
     lyricsPath: track.lyricsPath || null,
     savedAt: Date.now(),
   });
-  saveJson(RECENT_KEY, recent.slice(0, 12));
+  saveJson(RECENT_KEY, recent.slice(0, 200));
 };
 
 export const getRecentTracks = () => loadJson(RECENT_KEY, []);
+
+export const clearRecentTracks = () => {
+  try {
+    localStorage.removeItem(RECENT_KEY);
+  } catch {
+    /* ignore */
+  }
+};
 
 // Howler 2.x has no public HTMLMediaElement accessor. Keep the single HTML5
 // sound lookup here; if its internals change, playback still uses public APIs.
@@ -584,22 +593,21 @@ const useMusicStore = create((set, get) => ({
     }
     if (token !== playToken || get().currentTrack?.id !== currentTrack.id) return [];
     const { queue, playlist, autoplayQueue } = get();
-    const exclude = new Set([
+    const excludeIds = new Set([
       currentTrack.id,
       ...queue.map((t) => t.id),
       ...playlist.map((t) => t.id),
       ...autoplayQueue.map((t) => t.id),
       ...getRecentTracks().map((t) => t.id),
     ]);
-    const seen = new Set();
-    const out = [];
-    for (const t of items) {
-      if (!t?.id || exclude.has(t.id) || seen.has(t.id)) continue;
-      seen.add(t.id);
-      out.push(t);
-      if (out.length >= 20) break;
-    }
-    return out;
+    // Excluding the same song under another video id keeps the radio from
+    // replaying a track that is already in the queue as a duplicate upload.
+    const excludeKeys = new Set([
+      trackKey(currentTrack),
+      ...playlist.map(trackKey),
+      ...getRecentTracks().slice(0, 30).map(trackKey),
+    ]);
+    return rankRecommendations(currentTrack, items, { excludeIds, excludeKeys, limit: 25 });
   },
 
   _prefetchRelated: async () => {

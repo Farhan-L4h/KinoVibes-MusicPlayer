@@ -10,11 +10,13 @@ const Register = lazy(() => import('./pages/Register'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Home = lazy(() => import('./pages/Home'));
 const Search = lazy(() => import('./pages/Search'));
+const Artist = lazy(() => import('./pages/Artist'));
 const Library = lazy(() => import('./pages/Library'));
 const LyricsPage = lazy(() => import('./pages/LyricsPage'));
 const Playlists = lazy(() => import('./pages/Playlists'));
 const PlaylistDetail = lazy(() => import('./pages/PlaylistDetail'));
 const Favorites = lazy(() => import('./pages/Favorites'));
+const History = lazy(() => import('./pages/History'));
 const Upload = lazy(() => import('./pages/Upload'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -42,11 +44,13 @@ const App = () => {
         >
           <Route path="/" element={<Home />} />
           <Route path="/search" element={<Search />} />
+          <Route path="/artist/:name" element={<Artist />} />
           <Route path="/library" element={<Library />} />
           <Route path="/lyrics" element={<LyricsPage />} />
           <Route path="/playlists" element={<Playlists />} />
           <Route path="/playlists/:id" element={<PlaylistDetail />} />
           <Route path="/favorites" element={<Favorites />} />
+          <Route path="/history" element={<History />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/profile" element={<Profile />} />

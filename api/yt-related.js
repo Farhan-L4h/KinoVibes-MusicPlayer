@@ -2,6 +2,19 @@ import { getInnertube, json, parseDurationText, bestThumbnail } from './_innertu
 
 const fallbackThumb = (videoId) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
+// Automix happily mixes karaoke, "1 hour loop" uploads and 20-minute mixes into
+// the radio. Drop those on the server so the client never has to see them.
+const NOISE = /\b(karaoke|instrumental|8d|slowed|reverb|nightcore|sped up|speed up|1 hour|hour loop|loop|mashup|tribute|tutorial|reaction|type beat)\b/i;
+
+const isUsable = (item) => {
+  if (!item?.videoId || !item.title) return false;
+  if (NOISE.test(item.title)) return false;
+  const duration = Number(item.duration) || 0;
+  if (duration > 0 && duration < 30) return false;
+  if (duration > 20 * 60) return false;
+  return true;
+};
+
 const mapPanelVideo = (v) => {
   const videoId = v?.video_id;
   if (!videoId) return null;
@@ -37,15 +50,19 @@ export default async function handler(req, res) {
 
   const url = new URL(req.url, 'http://localhost');
   const videoId = (url.searchParams.get('videoId') || '').trim();
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 40);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') || '20', 10) || 20, 1), 50);
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return json(res, 400, { error: 'videoId tidak valid' });
 
   try {
     const yt = await getInnertube();
     const items = [];
     const seen = new Set([videoId]);
+    const seenSongs = new Set();
     const push = (mapped) => {
-      if (!mapped?.videoId || seen.has(mapped.videoId)) return;
+      if (!isUsable(mapped) || seen.has(mapped.videoId)) return;
+      const key = `${String(mapped.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${String(mapped.artist || '').toLowerCase().trim()}`;
+      if (seenSongs.has(key)) return;
+      seenSongs.add(key);
       seen.add(mapped.videoId);
       items.push(mapped);
     };

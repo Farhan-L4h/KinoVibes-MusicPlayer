@@ -1,4 +1,5 @@
 import { Play, Heart, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useMusicStore } from '../stores/music';
 import { useFavoritesStore } from '../stores/favorites';
 import { useTrackActions } from '../hooks/useTrackActions';
@@ -55,16 +56,21 @@ const TrackRow = ({
         )}
       </button>
 
-      <button
-        type="button"
-        onClick={() => actions.play(track, list)}
-        className="flex min-w-0 flex-[2] items-center gap-2.5 text-left sm:gap-3"
-      >
-        <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-kv border border-kv-line bg-kv-muted sm:h-12 sm:w-12">
+      <div className="flex min-w-0 flex-[2] items-center gap-2.5 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => actions.play(track, list)}
+          aria-label={`Putar ${track.title}`}
+          className="block h-10 w-10 shrink-0 overflow-hidden rounded-kv border border-kv-line bg-kv-muted sm:h-12 sm:w-12"
+        >
           <TrackArt src={track.albumArt} videoId={track.videoId} small placeholderSize={18} />
-        </span>
-        <span className="min-w-0">
-          <span className="flex items-center gap-2">
+        </button>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => actions.play(track, list)}
+            className="flex w-full min-w-0 items-center gap-2 text-left"
+          >
             <span className="truncate text-sm font-semibold leading-tight text-kv-ink">
               {track.title}
             </span>
@@ -78,10 +84,16 @@ const TrackRow = ({
                 SP
               </span>
             )}
-          </span>
-          <span className="block truncate text-sm text-kv-ink-muted">{track.artist}</span>
-        </span>
-      </button>
+          </button>
+          <Link
+            to={`/artist/${encodeURIComponent(track.artist || 'Unknown Artist')}`}
+            title={`Lihat album ${track.artist}`}
+            className="block truncate text-sm text-kv-ink-muted underline-offset-2 hover:text-kv-ink hover:underline"
+          >
+            {track.artist || 'Unknown Artist'}
+          </Link>
+        </div>
+      </div>
 
       {showAlbum && (
         <span className="hidden min-w-0 flex-1 truncate text-sm text-kv-ink-muted lg:block">

@@ -75,7 +75,7 @@ const Home = () => {
     return () => { cancelled = true; };
   }, [user?.id, retry]);
 
-  const recent = useMemo(() => getRecentTracks(), [currentTrack?.id]);
+  const recent = useMemo(() => getRecentTracks().slice(0, 12), [currentTrack?.id]);
   const liked = currentTrack && isFavorite(currentTrack);
 
   useEffect(() => {
