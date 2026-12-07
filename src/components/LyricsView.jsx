@@ -161,17 +161,26 @@ const LyricsView = ({ immersive = false }) => {
       paintedEl = null;
     };
 
+    // React swaps the plain text of a line for per-character spans in the same
+    // commit that makes it active, but a frame can land before that happens. If
+    // no spans are found yet we leave paintedEl unset so the next frame retries
+    // instead of caching an empty list and never animating the line.
+    const capture = (el) => {
+      const next = [...el.querySelectorAll('[data-kv-char]')];
+      if (!next.length) return false;
+      paintedEl = el;
+      chars = next;
+      values = new Array(next.length).fill(-1);
+      return true;
+    };
+
     const paint = (store, timeMs) => {
       const index = store.currentLyricIndex;
       const lines = store.lyrics?.synced || [];
       const el = lines[index] ? lineRefs.current[index] : null;
       if (paintedEl && paintedEl !== el) reset();
       if (!el || index < 0) return;
-      if (paintedEl !== el) {
-        paintedEl = el;
-        chars = [...el.querySelectorAll('[data-kv-char]')];
-        values = chars.map(() => -1);
-      }
+      if (paintedEl !== el && !capture(el)) return;
       const start = lines[index].timeMs;
       const end = lines[index + 1]?.timeMs ?? start + 5000;
       const span = Math.max(400, end - start);
@@ -180,11 +189,12 @@ const LyricsView = ({ immersive = false }) => {
       const cursor = clamp01((timeMs - start) / span) * total;
       for (let i = 0; i < total; i += 1) {
         const raw = clamp01(cursor - i);
-        // Quantised to eighths: smooth to the eye, few DOM writes per frame.
-        const step = raw >= 1 ? 1 : raw <= 0 ? 0 : Math.round(raw * 8) / 8;
-        if (values[i] === step) continue;
-        values[i] = step;
-        chars[i].style.setProperty('--kv-cf', step.toFixed(3));
+        // Only the character under the playhead changes per frame, so writing
+        // the raw value costs one DOM write and keeps the fill continuous
+        // instead of snapping in eighths.
+        if (values[i] === raw) continue;
+        values[i] = raw;
+        chars[i].style.setProperty('--kv-cf', raw.toFixed(3));
       }
     };
 
@@ -371,7 +381,9 @@ const LyricsView = ({ immersive = false }) => {
                 const active = i === activeIndex;
                 const passed = i < activeIndex;
                 const dist = Math.abs(i - activeIndex);
-                const band = active ? 'active' : dist <= 2 ? 'near' : dist <= 4 ? 'mid' : 'far';
+                // Metrolist's depth bands: one line away is near, two is mid,
+                // everything further fades to background context.
+                const band = active ? 'active' : dist === 1 ? 'near' : dist === 2 ? 'mid' : 'far';
                 return (
                   <button
                     key={`${line.timeMs}-${i}`}

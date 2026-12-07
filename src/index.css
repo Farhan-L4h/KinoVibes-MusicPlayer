@@ -471,16 +471,18 @@
   .kv-char {
     display: inline-block;
     white-space: pre;
+    /* Unsung characters start dim, like Metrolist, and the rAF loop writes
+       --kv-cf per character as the playhead reaches it. */
+    --kv-cf: 0;
     background-image: linear-gradient(
       90deg,
-      var(--kv-lyric-ink) calc(var(--kv-cf, 1) * 100%),
-      color-mix(in srgb, var(--kv-lyric-ink) 40%, transparent) calc(var(--kv-cf, 1) * 100%)
+      var(--kv-lyric-ink) calc(var(--kv-cf) * 100%),
+      color-mix(in srgb, var(--kv-lyric-ink) 40%, transparent) calc(var(--kv-cf) * 100%)
     );
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    transform: translateY(calc((1 - var(--kv-cf, 1)) * 0.04em));
   }
   .kv-lyric-line[data-active='true'] {
     text-shadow: none;
@@ -530,10 +532,12 @@
     letter-spacing: -0.01em;
     opacity: 0.4;
   }
-  .kv-np .kv-lyric-line[data-band='mid'] { opacity: 0.52; }
-  .kv-np .kv-lyric-line[data-band='near'] { opacity: 0.68; }
-  .kv-np .kv-lyric-line[data-active='true'] { opacity: 1; }
-  .kv-np .kv-lyric-line[data-passed='true'] { opacity: 0.34; }
+  /* Metrolist depth ramp: the active line is fully lit, one line away sits at
+     70% and 95% scale, two away at 40% and 90%, the rest is context. */
+  .kv-np .kv-lyric-line[data-band='near'] { opacity: 0.7; transform: scale(0.95); }
+  .kv-np .kv-lyric-line[data-band='mid'] { opacity: 0.4; transform: scale(0.9); }
+  .kv-np .kv-lyric-line[data-band='far'] { opacity: 0.2; transform: scale(0.9); }
+  .kv-np .kv-lyric-line[data-active='true'] { opacity: 1; transform: scale(1); }
 
   .kv-np-veil {
     background:
