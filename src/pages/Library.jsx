@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Upload,
@@ -10,7 +10,7 @@ import {
   Search as SearchIcon,
   Library as LibraryIcon,
 } from 'lucide-react';
-import { useAuthStore } from '../stores/auth';
+import { useAuthStore, selectIsAdmin } from '../stores/auth';
 import { getUserMusic, transformMusicData } from '../services/supabaseMusicApi';
 import { getUserAlbums, buildAlbumList, sortAlbums, getAlbumTracks } from '../services/albumApi';
 import { useTrackActions } from '../hooks/useTrackActions';
@@ -62,7 +62,8 @@ const sortTracks = (list, key) => {
 const Library = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const user = useAuthStore((s) => s.user);
+  const userId = useAuthStore((s) => s.user?.id);
+  const isAdmin = useAuthStore(selectIsAdmin);
   const actions = useTrackActions();
 
   const tab = params.get('tab') === 'albums' ? 'albums' : 'tracks';
@@ -81,14 +82,14 @@ const Library = () => {
   const [albumSort, setAlbumSort] = useState('newest');
   const [toDelete, setToDelete] = useState(null);
 
-  const load = async () => {
-    if (!user) return;
+  const load = useCallback(async () => {
+    if (!userId) return;
     setLoading(true);
     setError('');
     try {
       const [music, albumRows] = await Promise.all([
-        getUserMusic(user.id),
-        getUserAlbums(user.id).catch(() => []),
+        getUserMusic(userId),
+        getUserAlbums(userId).catch(() => []),
       ]);
       setTracks(music);
       setAlbums(buildAlbumList(albumRows, music));
@@ -97,11 +98,11 @@ const Library = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     load();
-  }, [user?.id]);
+  }, [load]);
 
   useEffect(() => {
     const onTrackUpdated = (e) => {
@@ -115,7 +116,7 @@ const Library = () => {
   }, []);
 
   useEffect(() => {
-    if (!albumName || !user) {
+    if (!albumName || !userId) {
       setAlbumTracks([]);
       return;
     }
@@ -123,7 +124,7 @@ const Library = () => {
     setAlbumLoading(true);
     setAlbumError('');
     setAlbumTracks([]);
-    getAlbumTracks(user.id, albumName)
+    getAlbumTracks(userId, albumName)
       .then((rows) => {
         if (cancelled) return;
         setAlbumTracks(rows.map(transformMusicData).filter((t) => t && t.source !== 'youtube'));
@@ -137,7 +138,7 @@ const Library = () => {
     return () => {
       cancelled = true;
     };
-  }, [albumName, user?.id, albumRetry]);
+  }, [albumName, userId, albumRetry]);
 
   const visibleTracks = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -254,18 +255,21 @@ const Library = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-kv-line pb-5">
         <div>
-          <h1 className="font-display text-xl leading-relaxed sm:text-2xl">Library kamu</h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-kv-ink-muted">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-kv-ink-muted">Koleksi Pribadi</p>
+          <h1 className="mt-1.5 font-display text-xl leading-snug sm:text-2xl">Library Kamu</h1>
+          <p className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-kv-ink-muted">
             <Badge tone="surface">{tracks.length} lagu</Badge>
             <Badge tone="surface">{albums.length} album</Badge>
             <Badge tone="surface">{formatTotalDuration(totalDuration)}</Badge>
           </p>
         </div>
-        <Button onClick={() => navigate('/upload')}>
-          <Upload size={17} /> Upload
-        </Button>
+        {isAdmin && (
+          <Button onClick={() => navigate('/upload')}>
+            <Upload size={17} /> Upload
+          </Button>
+        )}
       </header>
 
       <Tabs
@@ -318,9 +322,19 @@ const Library = () => {
               description={
                 filter
                   ? `Tidak ada lagu yang cocok dengan "${filter}".`
-                  : 'Upload lagu pertamamu untuk mulai membangun koleksi.'
+                  : isAdmin
+                    ? 'Upload lagu pertamamu untuk mulai membangun koleksi.'
+                    : 'Belum ada lagu di library. Cari musik untuk mulai mendengarkan.'
               }
-              action={!filter && <Button size="sm" onClick={() => navigate('/upload')}><Upload size={15} /> Upload lagu</Button>}
+              action={
+                !filter && (
+                  isAdmin ? (
+                    <Button size="sm" onClick={() => navigate('/upload')}><Upload size={15} /> Upload lagu</Button>
+                  ) : (
+                    <Button size="sm" onClick={() => navigate('/search')}><SearchIcon size={15} /> Cari musik</Button>
+                  )
+                )
+              }
             />
           ) : (
             <div className="space-y-1.5">
@@ -352,8 +366,8 @@ const Library = () => {
             <EmptyState
               icon={Disc3}
               title="Belum ada album"
-              description="Album muncul otomatis dari metadata lagu yang kamu upload."
-              action={<Button size="sm" onClick={() => navigate('/upload')}><Upload size={15} /> Upload lagu</Button>}
+              description="Album muncul otomatis dari metadata lagu yang di-upload."
+              action={isAdmin && <Button size="sm" onClick={() => navigate('/upload')}><Upload size={15} /> Upload lagu</Button>}
             />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -365,7 +379,7 @@ const Library = () => {
                   onClick={() => openAlbum(a.name)}
                   onPlay={async () => {
                     try {
-                      const rows = await getAlbumTracks(user.id, a.name);
+                      const rows = await getAlbumTracks(userId, a.name);
                       const list = rows.map(transformMusicData).filter((t) => t && t.source !== 'youtube');
                       if (list.length) actions.playAll(list);
                       else toast.info('Album ini belum punya lagu.');

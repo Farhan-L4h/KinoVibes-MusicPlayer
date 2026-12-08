@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSettingsStore } from '../../stores/settings';
 import Ambient from '../Ambient';
 
 // Full-screen backdrop made from the cover art itself, like Metrolist desktop.
@@ -9,6 +10,7 @@ import Ambient from '../Ambient';
 const SIZE = 40;
 
 export default function CoverBackdrop({ url }) {
+  const ambientBackdrop = useSettingsStore((s) => s.ambientBackdrop);
   const canvasA = useRef(null);
   const canvasB = useRef(null);
   const frontRef = useRef(0);
@@ -16,7 +18,7 @@ export default function CoverBackdrop({ url }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!url) {
+    if (!url || !ambientBackdrop) {
       setReady(false);
       return undefined;
     }
@@ -51,12 +53,20 @@ export default function CoverBackdrop({ url }) {
       if (alive) setReady(false);
     };
     img.src = url;
-    return () => {
+    if (!ambientBackdrop) {
+    return <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0b0b0a]" />;
+  }
+
+  return () => {
       alive = false;
       img.onload = null;
       img.onerror = null;
     };
-  }, [url]);
+  }, [url, ambientBackdrop]);
+
+  if (!ambientBackdrop) {
+    return <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0b0b0a]" />;
+  }
 
   return (
     <div aria-hidden="true" className="kv-backdrop pointer-events-none absolute inset-0 overflow-hidden">

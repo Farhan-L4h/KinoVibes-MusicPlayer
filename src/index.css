@@ -472,6 +472,25 @@
     opacity: 0.95;
     filter: blur(0);
   }
+  /* User preferences from /settings */
+  .kv-lyrics[data-style='minimal'] .kv-lyric-line {
+    filter: none;
+    transform: none;
+    opacity: 0.34;
+  }
+  .kv-lyrics[data-style='minimal'] .kv-lyric-line[data-active='true'] {
+    opacity: 1;
+  }
+  .kv-lyrics[data-size='sm'] .kv-lyric-line {
+    font-size: clamp(1rem, min(2vw, 3vh), 1.65rem);
+  }
+  .kv-lyrics[data-size='lg'] .kv-lyric-line {
+    font-size: clamp(1.45rem, min(3.2vw, 4.5vh), 2.75rem);
+  }
+  .kv-lyrics[data-align='center'] .kv-lyric-line {
+    text-align: center;
+    transform-origin: center center;
+  }
 
   /* Expressive word-level sweep + subtle spring float (--kv-wf, --kv-wy, --kv-wg) */
   .kv-lyric-text {

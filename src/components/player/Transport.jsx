@@ -6,12 +6,26 @@ import IconButton from '../ui/IconButton';
 import Waveform from './Waveform';
 import SeekSlider from './SeekSlider';
 
+function TimeRange({ trackId, waveform }) {
+  const time = useMusicStore((s) => s.currentTime);
+  const duration = useMusicStore((s) => s.duration);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-11 shrink-0 font-mono text-xs font-bold tabular-nums">{formatTime(time)}</span>
+      {waveform ? (
+        <Waveform trackId={trackId} className="min-w-0 flex-1" />
+      ) : (
+        <SeekSlider className="min-w-0 flex-1" />
+      )}
+      <span className="w-11 shrink-0 text-right font-mono text-xs font-bold tabular-nums">{formatTime(duration)}</span>
+    </div>
+  );
+}
+
 export default function Transport({ waveform = false, compact = false }) {
   const track = useMusicStore((s) => s.currentTrack);
   const playing = useMusicStore((s) => s.isPlaying);
   const status = useMusicStore((s) => s.status);
-  const time = useMusicStore((s) => s.currentTime);
-  const duration = useMusicStore((s) => s.duration);
   const shuffle = useMusicStore((s) => s.shuffle);
   const repeat = useMusicStore((s) => s.repeat);
   const volume = useMusicStore((s) => s.volume);
@@ -22,15 +36,7 @@ export default function Transport({ waveform = false, compact = false }) {
   if (!track) return null;
   return (
     <div className="space-y-3">
-      {!compact && (
-        <div className="flex items-center gap-3">
-          <span className="w-11 shrink-0 font-mono text-xs tabular-nums">{formatTime(time)}</span>
-          {waveform ? <Waveform trackId={track.id} className="min-w-0 flex-1" /> : (
-            <SeekSlider className="min-w-0 flex-1" />
-          )}
-          <span className="w-11 shrink-0 text-right font-mono text-xs tabular-nums">{formatTime(duration)}</span>
-        </div>
-      )}
+      {!compact && <TimeRange trackId={track.id} waveform={waveform} />}
       <div className="flex items-center justify-center gap-2 sm:gap-4">
         {!compact && <IconButton label={shuffle ? 'Acak aktif' : 'Acak mati'} aria-pressed={shuffle} onClick={toggleShuffle} className={shuffle ? 'bg-kv-muted' : ''}><Shuffle size={18} /></IconButton>}
         <IconButton label="Lagu sebelumnya" onClick={previousTrack}><SkipBack size={21} /></IconButton>

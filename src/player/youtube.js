@@ -34,6 +34,17 @@ const loadApi = () => {
   return apiPromise;
 };
 
+const readPreferredQuality = () => {
+  try {
+    const raw = localStorage.getItem('kv-settings');
+    const q = raw ? JSON.parse(raw)?.audioQuality : null;
+    if (q === 'high') return 'hd720';
+    if (q === 'medium') return 'medium';
+    if (q === 'low') return 'small';
+  } catch { /* ignore */ }
+  return 'default';
+};
+
 // Singleton wrapper around the official YouTube IFrame Player API.
 // The iframe element is owned by <VideoDock/> and must stay visible (>=200x200)
 // while a YouTube track plays, per YouTube embed rules.
@@ -81,6 +92,7 @@ export const ytPlayer = {
           if (this.player !== e.target) return;
           this._ready = true;
           e.target.setVolume(this._pendingVolume);
+          e.target.setPlaybackQuality?.(readPreferredQuality());
           this._loadVideo();
           this.hooks.onDuration?.(e.target.getDuration?.() || 0);
         },
@@ -139,6 +151,9 @@ export const ytPlayer = {
   setVolume(v01) {
     this._pendingVolume = Math.round(v01 * 100);
     this.player?.setVolume?.(this._pendingVolume);
+  },
+  setQuality(level) {
+    this.player?.setPlaybackQuality?.(level || 'default');
   },
   getTime() {
     return this.player?.getCurrentTime?.() || 0;

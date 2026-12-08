@@ -44,17 +44,18 @@ const Playlists = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-kv-line pb-5">
         <div>
-          <h1 className="font-display text-xl leading-relaxed sm:text-2xl">Playlist</h1>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-kv-ink-muted">Koleksi</p>
+          <h1 className="mt-1.5 font-display text-xl leading-snug sm:text-2xl">Playlist ({playlists.length})</h1>
           <p className="mt-1 text-sm text-kv-ink-muted">Kumpulan lagu untuk setiap suasana.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setImporting(true)}>
+          <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
             <ListPlus size={16} /> Impor YouTube
           </Button>
-          <Button onClick={() => setCreating(true)}>
-            <Plus size={17} /> Buat playlist
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <Plus size={16} /> Buat playlist
           </Button>
         </div>
       </header>
@@ -73,27 +74,33 @@ const Playlists = () => {
           action={<Button size="sm" onClick={() => setCreating(true)}><Plus size={15} /> Buat playlist</Button>}
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {playlists.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => navigate(`/playlists/${p.id}`)}
-              className="group min-w-0 overflow-hidden rounded-kv border border-kv-line bg-kv-surface text-left transition-colors hover:border-kv-ink"
+              className="kv-lift group min-w-0 text-left"
             >
-              <span className="flex aspect-square w-full items-center justify-center overflow-hidden bg-kv-muted">
+              <span className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-kv border border-kv-line bg-kv-muted transition-colors group-hover:border-kv-ink">
                 {p.coverImage || p.cover_image ? (
-                  <img src={p.coverImage || p.cover_image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img
+                    src={p.coverImage || p.cover_image}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
                 ) : (
-                  <ListMusic size={48} className="text-kv-ink-muted" />
+                  <ListMusic size={44} className="text-kv-ink-muted" />
                 )}
               </span>
-              <span className="block p-3">
-                <span className="block truncate text-sm font-semibold leading-tight">{p.name}</span>
+              <span className="block px-0.5 pt-2.5">
+                <span className="block truncate text-sm font-bold leading-tight">{p.name}</span>
                 {p.description && (
                   <span className="mt-0.5 block truncate text-xs text-kv-ink-muted">{p.description}</span>
                 )}
-                <span className="mt-1.5 block font-mono text-[10px] text-kv-ink-muted">
+                <span className="mt-1 block font-mono text-[11px] text-kv-ink-muted">
                   {p.trackCount ?? p.track_count ?? p.tracks?.length ?? 0} lagu
                 </span>
               </span>

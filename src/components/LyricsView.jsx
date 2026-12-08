@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic2, RefreshCw, Pencil, Minus, Plus, Loader2, RotateCcw } from 'lucide-react';
 import { useMusicStore } from '../stores/music';
 import { useAuthStore } from '../stores/auth';
+import { useSettingsStore } from '../stores/settings';
 import { fetchLyrics, getLyricsOffset, setLyricsOffset } from '../services/lyricsApi';
 import Ambient from './Ambient';
 import Badge from './ui/Badge';
@@ -76,6 +77,9 @@ const LyricsView = ({ immersive = false }) => {
   const activeIndex = useMusicStore((s) => s.currentLyricIndex);
   const isPlaying = useMusicStore((s) => s.isPlaying);
   const user = useAuthStore((s) => s.user);
+  const lyricsStyle = useSettingsStore((s) => s.lyricsStyle);
+  const lyricsSize = useSettingsStore((s) => s.lyricsSize);
+  const lyricsAlign = useSettingsStore((s) => s.lyricsAlign);
   const [state, setState] = useState('idle');
   const [editing, setEditing] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -449,6 +453,9 @@ const LyricsView = ({ immersive = false }) => {
           tabIndex={0}
           role="region"
           aria-label="Lirik lagu"
+          data-style={lyricsStyle}
+          data-size={lyricsSize}
+          data-align={lyricsAlign}
           className={cn(
             'kv-lyrics relative z-10 h-full overflow-y-auto overflow-x-hidden',
             immersive ? 'kv-no-scrollbar px-1 pb-[30vh] pt-[30vh] sm:pt-[26vh]' : 'kv-scroll min-h-[300px] max-h-[65vh] px-4'
@@ -506,7 +513,7 @@ const LyricsView = ({ immersive = false }) => {
                     aria-current={active ? 'true' : undefined}
                   >
                     <span className="kv-lyric-text">
-                      {active ? (
+                      {active && lyricsStyle === 'expressive' ? (
                         <LyricExpressiveWords line={line} nextTimeMs={lyrics.synced[i + 1]?.timeMs} />
                       ) : (
                         line.text

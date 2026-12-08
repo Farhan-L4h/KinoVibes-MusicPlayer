@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Versi dokumen | 1.0 |
-| Tanggal | 2026-11-21 |
-| Status | Living document (mengikuti rilis `223d707`) |
+| Versi dokumen | 2.0 |
+| Tanggal | 2026-12-08 |
+| Status | Living document (mengikuti rilis pasca-`7e1e092`) |
 | Pemilik | Farhan (pemilik repo `Farhan-L4h/KinoVibes-MusicPlayer`) |
 | Production | https://kino-vibes-music-player.vercel.app · https://kinovibe.han06.web.id |
 | Repo | https://github.com/Farhan-L4h/KinoVibes-MusicPlayer |
@@ -13,7 +13,7 @@
 
 ## 1. Ringkasan Produk
 
-KinoVibe adalah pemutar musik web personal dengan estetika monokrom + ambient art, playback YouTube resmi (iframe), integrasi Spotify opsional, lirik tersinkron, visualizer audio reaktif, dan library musik unggahan sendiri. Akun masuk lewat Supabase Auth dan wajib lolos persetujuan admin sebelum dapat memakai aplikasi.
+KinoVibe adalah pemutar musik web personal dengan estetika monokrom + ambient art, dek turntable interaktif dengan mode Musik/Video untuk YouTube resmi (iframe), integrasi Spotify opsional, lirik tersinkron per-kata (TTML/LRC), antarmuka Now Playing fullscreen ala Metrolist, mesin antrean & rekomendasi cerdas, serta library musik unggahan sendiri. Akun masuk lewat Supabase Auth dan wajib lolos persetujuan admin sebelum dapat memakai aplikasi.
 
 **Satu baris nilai:** "Semua musik yang kamu dengar — YouTube, Spotify, dan koleksi pribadi — dalam satu antarmuka yang tenang dan sinematik."
 
@@ -100,41 +100,42 @@ Catatan: admin di bawah superadmin hanya dapat menyetujui pendaftaran; aksi dest
 | FR-PLAY-4 | Transport: play/pause, prev/next, shuffle, repeat off/all/one | P0 | State konsisten dengan UI dan Media Session |
 | FR-PLAY-5 | Seek via waveform / slider waktu | P1 | Seek presisi; berlaku untuk semua sumber yang bisa di-seek |
 | FR-PLAY-6 | Media Session + keyboard shortcuts | P1 | Media keys OS bekerja; `Space` play/pause, `←/→` seek, `M` mute, `L` lirik, `/` fokus pencarian |
-| FR-PLAY-7 | Antrean dinamis + autoplay rekomendasi | P2 | Habis antrean → lagu rekomendasi diputar otomatis; panel Up Next |
-| FR-PLAY-8 | Sesi pemutaran bertahan antar navigasi halaman dan refresh | P0 | Video/audio tidak restart saat pindah route |
+| FR-PLAY-7 | Antrean dinamis + Fisher-Yates shuffle bag + autoplay rekomendasi cerdas | P1 | Shuffle tanpa pengulangan prematur; penalti artis yang di-skip, cooldown & batas artis berurutan (`src/lib/recommend.js`); panel Up Next |
+| FR-PLAY-8 | Sesi pemutaran bertahan antar navigasi halaman dan refresh | P0 | Video/audio tidak restart saat pindah route; perpindahan track tidak self-pause |
 | FR-PLAY-9 | Toast tidak menumpuk saat auto-skip berantai | P2 | Pesan identik me-reset timer, hanya 1 toast tampil |
+| FR-PLAY-10 | Toggle mode Musik (Turntable) vs Video untuk track YouTube | P1 | Pengguna dapat memilih dek turntable atau video 16:9 di Home dan Now Playing tanpa memutus playback |
 
 ### 4.4 Now Playing Fullscreen
 
 | ID | Requirement | Prioritas | Acceptance Criteria |
 | --- | --- | --- | --- |
-| FR-NP-1 | Tampilan fullscreen dengan cover, spektrum vertikal, metadata, transport | P0 | Layout utuh tanpa scroll di desktop ≥ 1024px lebar, tinggi ≥ 614px |
+| FR-NP-1 | Tampilan fullscreen ala Metrolist dengan `CoverBackdrop` (dual-canvas 40×40), cover/video, metadata, lirik, dan transport | P0 | Layout utuh tanpa scroll global di desktop ≥ 1024px lebar, tinggi ≥ 614px (`VerticalSpectrum` telah dihapus untuk kebersihan visual) |
 | FR-NP-2 | Tipografi sadar-tinggi (bukan hanya lebar) | P0 | Font lirik mengecil di layar pendek; 0 overflow di 6 viewport uji |
-| FR-NP-3 | Cover flex-fit + halo ambient | P1 | Cover tidak melampaui kolom; halo tidak menimbulkan scrollbar horizontal |
-| FR-NP-4 | Tab Lirik / Up Next | P1 | Tab dapat dioperasikan keyboard; dua panel scrollable sendiri |
+| FR-NP-3 | Cover flex-fit + `CoverBackdrop` adaptif | P1 | Cover tidak melampaui kolom; backdrop tidak menimbulkan scrollbar horizontal |
+| FR-NP-4 | Tab Lirik / Up Next + drawer antrean mengambang di desktop | P1 | Tab dapat dioperasikan keyboard; panel lirik & antrean scrollable tanpa scrollbar visual mengganggu |
 | FR-NP-5 | Focus trap + Escape menutup | P1 | Fokus terkurung di dialog; Esc menutup dialog |
-| FR-NP-6 | Video YouTube tampil inline di dalam slot layar | P0 | Slot minimum 200×200; cover-crop 16:9 |
+| FR-NP-6 | Video YouTube tampil inline di dalam slot layar saat mode Video aktif | P0 | Slot minimum 200×200; cover-crop 16:9; mode Musik menampilkan sampul bersih |
 
 ### 4.5 Lirik
 
 | ID | Requirement | Prioritas | Acceptance Criteria |
 | --- | --- | --- | --- |
-| FR-LYR-1 | Lirik tersinkron LRC dari unggahan atau LRCLIB | P0 | Baris aktif mengikuti waktu; klik baris = seek |
-| FR-LYR-2 | Lirik biasa (tanpa timing) tetap tampil | P1 | Preformatted, dapat discroll |
-| FR-LYR-3 | Enhanced LRC (tag kata) tidak menampilkan timestamp mentah | P0 | Tidak ada `<mm:ss.xx>` di teks baris |
+| FR-LYR-1 | Lirik tersinkron per-kata (BetterLyrics TTML) dengan fallback LRCLIB (LRC) & unggahan lokal | P0 | Kata aktif teranimasi halus (`smoothstep` + `getLiveTime()` rAF loop, GPU-only transform); klik baris = seek |
+| FR-LYR-2 | Lirik biasa (tanpa timing) tetap tampil | P1 | Preformatted, dapat discroll tanpa scrollbar visual berlebih (`.kv-no-scrollbar`) |
+| FR-LYR-3 | Enhanced LRC & TTML tidak menampilkan timestamp mentah | P0 | Tidak ada `<mm:ss.xx>` di teks baris |
 | FR-LYR-4 | Tampilan menyatu dengan background ambient + fade atas/bawah | P1 | Mask gradient; blur/opacity bertingkat per jarak baris |
-| FR-LYR-5 | Tambah/edit lirik manual | P2 | Modal tersimpan ke track dan langsung dipakai |
+| FR-LYR-5 | Tambah/edit lirik manual + penyesuaian offset timing | P2 | Modal edit tersimpan ke track dan langsung dipakai; kontrol offset menggeser sinkronisasi real-time |
 
-### 4.6 Library, Album, Playlist, Favorit
+### 4.6 Library, Album, Playlist, Favorit, Riwayat & Artis
 
 | ID | Requirement | Prioritas | Acceptance Criteria |
 | --- | --- | --- | --- |
-| FR-LIB-1 | Library musik unggahan dengan pencarian/sort/filter | P0 | Hanya berisi track milik pengguna (RLS) |
-| FR-LIB-2 | Pengelompokan album dari metadata | P1 | Tab Album; klik album memutar/menampilkan track |
-| FR-PL-1 | Buat/ubah/hapus playlist dan isinya | P0 | Urutan track tersimpan; pemilik saja yang bisa mengubah |
+| FR-LIB-1 | Library musik unggahan dengan pencarian/sort/filter dan edit metadata (`EditTrackModal`) | P0 | Hanya berisi track milik pengguna (RLS); admin dapat mengedit judul, artis, album, genre, sampul, dan lirik |
+| FR-LIB-2 | Pengelompokan album dari metadata + halaman detail Artis (`/artist/:name`) | P1 | Tab Album & halaman Artis menampilkan track terkait; klik memutar seluruh daftar |
+| FR-PL-1 | Buat/ubah/hapus playlist, cover playlist, dan isinya | P0 | Urutan track tersimpan; pemilik saja yang bisa mengubah; tombol putar langsung dari Home |
 | FR-PL-2 | Tambah ke playlist dari mana pun (modal) | P1 | Modal menampilkan playlist pengguna; aksi idempoten |
-| FR-FAV-1 | Favorit (like) per track | P1 | Toggle tersimpan; halaman Favorit akurat |
-| FR-HOME-1 | Home: hero "sekarang diputar", Baru diputar, Sering diputar, Rekomendasi, Koleksi, Lagu & Album kamu | P1 | Section muncul dengan data kosong yang ramah saat belum ada lagu |
+| FR-FAV-1 | Favorit (like) per track + halaman Riwayat (`/history`) | P1 | Toggle tersimpan; halaman Favorit dan Riwayat mendengarkan akurat & auto-refresh |
+| FR-HOME-1 | Home bergaya dek (referensi Music2D): Turntable + waveform + transport di kiri; Kategori Musik, Baru diputar, Sering diputar, Rekomendasi, dan Playlist Favorit (dengan tombol putar langsung) di kanan | P1 | Tata letak dua kolom bersih tanpa overflow; section kosong ramah pengguna |
 | FR-DL-1 | Unduh hanya file unggahan sendiri (signed URL) | P2 | Tombol unduh tidak muncul untuk YouTube/Spotify |
 
 ### 4.7 Upload Musik (Admin+)
@@ -143,7 +144,7 @@ Catatan: admin di bawah superadmin hanya dapat menyetujui pendaftaran; aksi dest
 | --- | --- | --- | --- |
 | FR-UP-1 | Form upload audio + metadata (judul, artis, album) | P0 | Validasi tipe/ukuran; progres upload; error jelas |
 | FR-UP-2 | Upload sampul dan lirik opsional | P1 | `.lrc`/`.txt`; batas bucket ditegakkan server-side |
-| FR-UP-3 | Hanya role admin/superadmin yang dapat membuka halaman Upload | P0 | User biasa melihat gate; sidebar menyembunyikan menu Upload untuk user |
+| FR-UP-3 | Hanya role admin/superadmin yang dapat membuka halaman Upload | P0 | User biasa melihat gate; Sidebar, Home, dan Library menyembunyikan tombol Upload untuk user biasa |
 | FR-UP-4 | File masuk Supabase Storage (bukan `public/`) | P0 | Bucket `music` privat; akses via signed URL bertimeout |
 
 ### 4.8 Profile dan Spotify
@@ -171,7 +172,8 @@ Catatan: admin di bawah superadmin hanya dapat menyetujui pendaftaran; aksi dest
 | --- | --- | --- |
 | Frontend | React 19.1, Vite 7, React Router 7.9, Zustand 5 | Lazy-loaded routes, SPA rewrite di Vercel |
 | Styling | Tailwind CSS 3.4, CSS variables (OKLCH-tinted tokens) | Design system monokrom + ambient |
-| Audio | Howler.js 2.2 (html5 mode) + WebAudio AnalyserNode | Analyser real FFT untuk unggahan & preview; YouTube/SDK = fallback stilasi |
+| Audio | Howler.js 2.2 (html5 mode) + YouTube IFrame Player API | Playback multi-sumber dengan drift-corrected `getLiveTime()` dan retry terbatas |
+| Rekomendasi | `src/lib/recommend.js` + `/api/yt-related` | Fisher-Yates shuffle bag, artist cooldown/cap, penalti artis yang di-skip |
 | YouTube | youtubei.js 18.3 (proxy Innertube di `api/`) + IFrame Player API | Tidak mengekstrak audio |
 | Spotify | OAuth PKCE + Web Playback SDK (browser) | Tanpa client secret di frontend; API resmi |
 | Backend/DB | Supabase (Auth, Postgres + RLS, Storage) | Migrasi `001_security_hardening.sql`, `002_roles_approval.sql` |
@@ -186,7 +188,7 @@ Catatan: admin di bawah superadmin hanya dapat menyetujui pendaftaran; aksi dest
 | `GET /api/yt-suggest?q=` | Saran pencarian |
 | `GET /api/yt-playlist?list=` | Metadata playlist YouTube untuk impor |
 | `GET /api/yt-related?videoId=` | Rekomendasi/related untuk autoplay |
-| `GET /api/lyrics?title=&artist=&album=&duration=` | Lirik dari LRCLIB dengan pencocokan |
+| `GET /api/lyrics?title=&artist=&album=&duration=` | Lirik tersinkron per-kata dari BetterLyrics (TTML) dengan fallback LRCLIB (LRC/plain) |
 
 ---
 
@@ -265,29 +267,32 @@ Catatan: admin di bawah superadmin hanya dapat menyetujui pendaftaran; aksi dest
 
 Rilis dianggap layak production jika seluruh poin berikut terpenuhi:
 
-1. Build produksi sukses (`npm run build`) dan lint 0 error.
-2. Uji regresi browser Phase G **22/22 PASS**, termasuk:
+1. Build produksi sukses (`npm run build`) dan lint 0 error (`npm run lint`).
+2. Uji regresi unit playback & lirik (`node --experimental-vm-modules --test playback-resilience.test.mjs`) **100% PASS** (≥ 22 test).
+3. Verifikasi UI lintas viewport (1920×1080 s.d. 390×844):
    - dropdown pencarian di atas video,
    - corner dock ≥ 200×200 dan tombol maximize,
-   - lirik tanpa timestamp mentah, blend + mask,
-   - spectrum nyata untuk audio yang bisa ditap (FFT) dan fallback jujur untuk YouTube,
-   - admin panel + gate upload,
-   - toast dedupe,
+   - lirik per-kata (TTML/LRC) tanpa timestamp mentah, animasi halus, scrollbar tersembunyi,
+   - admin panel + gate upload konsisten di Sidebar, Home, dan Library,
+   - toast dedupe dan auto-skip YouTube error 101/150/100/2,
    - mobile tanpa overflow horizontal.
-3. Fit fullscreen Now Playing tanpa overflow pada 6 viewport (1920×1080, 1440×900, 1366×768, 1156×922, 1093×614, 390×844) dan tombol play selalu terlihat.
-4. Deploy Vercel live di kedua domain dan hash bundle sama dengan build terverifikasi.
-5. Tidak ada secret di repo/bundle; state uji browser dibersihkan.
+4. Fit fullscreen Now Playing tanpa overflow pada 6 viewport (1920×1080, 1440×900, 1366×768, 1156×922, 1093×614, 390×844) dan tombol play selalu terlihat.
+5. Deploy Vercel live di kedua domain dan hash bundle sama dengan build terverifikasi.
+6. Tidak ada secret di repo/bundle; state uji browser dibersihkan.
 
 ---
 
-## 12. Roadmap
+## 12. Roadmap & Milestones
 
-| Fase | Isi | Status |
+| Fase / Milestone | Cakupan Utama | Status |
 | --- | --- | --- |
-| A–F | Fondasi, design system, player, YouTube, lirik, Spotify, polish | Selesai & ter-deploy |
-| G | Persetujuan akun + role, admin panel, upload admin-only, spectrum nyata, search row, lirik menyatu, Now Playing fullscreen | Selesai, commit `223d707` |
-| H (usulan) | Terapkan migrasi 001/002 ke DB live + verifikasi RLS, audit akses admin, empty states, onboarding gate | Berikutnya |
-| I (usulan) | Peningkatan kualitas lirik (offset koreksi manual), pencarian gabungan lintas sumber, EQ/audio enhancement, statistik mendengarkan | Ide |
+| **M1 — Fase A–F** | Fondasi React 19 + Supabase, design system monokrom, player Howler & YouTube iframe, lirik LRC, Spotify PKCE/SDK, polish awal | Selesai & ter-deploy |
+| **M2 — Fase G** | Persetujuan akun + role (`002_roles_approval.sql`), panel Admin, upload admin-only, search row, Now Playing fullscreen | Selesai (`223d707`) |
+| **M3 — Fase H (Playback & Editing)** | Perbaikan bug self-pause saat ganti lagu, auto-skip YouTube error 101/150/100/2, toggle mode Musik (Turntable) vs Video, `EditTrackModal` untuk lagu unggahan, perbaikan pesan error Spotify 403 | Selesai |
+| **M4 — Fase I (Metrolist, Word-Sync & Smart Queue)** | Now Playing fullscreen ala Metrolist (`CoverBackdrop` 40×40, floating queue drawer, hapus `VerticalSpectrum`), lirik per-kata BetterLyrics TTML + animasi `smoothstep` GPU-only & `getLiveTime()`, halaman `History` & `Artist`, Fisher-Yates shuffle bag & smart autoplay (`recommend.js`), optimasi memoization & lazy modals | Selesai (`7e1e092`) |
+| **M5 — Fase J (UI Consistency & Bug Audit)** | Penyelarasan tata letak Home ke referensi Music2D (header Kategori Musik + pill strip, tombol putar langsung + cover di Playlist Favorit, badge sumber/genre, pemisahan tick `TimeRange` di `Transport`), gating tombol Upload khusus admin di Home & Library, pembaruan PRD v2.0 | Selesai (saat ini) |
+| **M6 — Fase K (Operasional & DB Live)** | Terapkan & verifikasi migrasi `001`/`002` di DB production live, audit RLS end-to-end, pembersihan sisa lint warning `exhaustive-deps` | Berikutnya |
+| **M7 — Fase L (Eksplorasi v2.x)** | Pencarian gabungan lintas sumber (YouTube + Library + Spotify), EQ/audio enhancement, statistik mendengarkan berkala, playlist kolaboratif | Ide |
 
 ---
 

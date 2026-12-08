@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useMusicStore } from '../stores/music';
+import { useSettingsStore } from '../stores/settings';
 import { useArtColors } from '../hooks/useArtColors';
 
 // Single ambient source for the whole deck: publishes the cover's sampled light
@@ -8,7 +9,8 @@ import { useArtColors } from '../hooks/useArtColors';
 export default function GlobalAmbient() {
   const art = useMusicStore((s) => s.currentTrack?.albumArt);
   const isPlaying = useMusicStore((s) => s.isPlaying);
-  const colors = useArtColors(art);
+  const ambientBackdrop = useSettingsStore((s) => s.ambientBackdrop);
+  const colors = useArtColors(ambientBackdrop ? art : null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -32,6 +34,8 @@ export default function GlobalAmbient() {
     },
     []
   );
+
+  if (!ambientBackdrop) return null;
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">

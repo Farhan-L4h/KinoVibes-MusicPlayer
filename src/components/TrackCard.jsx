@@ -15,9 +15,9 @@ const TrackCard = memo(({ track, onPlay, width = 'w-40 sm:w-44' }) => {
       type="button"
       onClick={onPlay}
       aria-label={`Putar ${track.title} dari ${track.artist}`}
-      className={`kv-lift group ${width} shrink-0 overflow-hidden rounded-kv border border-kv-line bg-kv-surface text-left transition-colors hover:border-kv-ink`}
+      className={`kv-lift group ${width} shrink-0 text-left`}
     >
-      <span className="relative block aspect-square w-full overflow-hidden bg-kv-muted">
+      <span className="relative block aspect-square w-full overflow-hidden rounded-kv border border-kv-line bg-kv-muted transition-colors group-hover:border-kv-ink">
         <TrackArt
           src={track.albumArt}
           videoId={track.videoId}
@@ -25,23 +25,27 @@ const TrackCard = memo(({ track, onPlay, width = 'w-40 sm:w-44' }) => {
           imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           placeholderSize={36}
         />
-        <span className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border border-kv-line bg-kv-panel text-kv-ink shadow-sm">
-          {isPlaying ? <EqBars /> : <Play size={15} className="ml-0.5" />}
+        <span
+          className={`absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border border-kv-line bg-kv-panel text-kv-ink shadow-sm transition-opacity ${
+            isPlaying ? 'opacity-100' : 'opacity-90 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100'
+          }`}
+        >
+          {isPlaying ? <EqBars /> : <Play size={15} className="ml-0.5" fill="currentColor" />}
         </span>
         {track.source === 'youtube' && (
-          <span className="absolute left-2 top-2 rounded border border-kv-line bg-kv-panel px-1.5 py-0.5 font-mono text-[10px] font-bold text-kv-ink">
+          <span className="absolute left-2 top-2 rounded bg-kv-panel/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-kv-ink">
             YT
           </span>
         )}
         {track.source === 'spotify' && (
-          <span className="absolute left-2 top-2 rounded border border-kv-line bg-kv-panel px-1.5 py-0.5 font-mono text-[10px] font-bold text-kv-ink">
+          <span className="absolute left-2 top-2 rounded bg-kv-panel/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-kv-ink">
             SP
           </span>
         )}
       </span>
-      <span className="block p-3">
-        <span className="block truncate text-sm font-semibold leading-tight">{track.title}</span>
-        <span className="mt-1 block truncate text-xs text-kv-ink-muted">{track.artist}</span>
+      <span className="block px-0.5 pt-2.5">
+        <span className="block truncate text-sm font-bold leading-tight">{track.title}</span>
+        <span className="mt-0.5 block truncate font-mono text-[11px] text-kv-ink-muted">{track.artist}</span>
       </span>
     </button>
   );

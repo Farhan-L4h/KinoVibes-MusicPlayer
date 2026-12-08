@@ -51,11 +51,10 @@ const History = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-kv-line pb-5">
         <div>
-          <h1 className="flex items-center gap-2 font-display text-xl leading-relaxed sm:text-2xl">
-            <HistoryIcon size={20} /> Riwayat putar
-          </h1>
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-kv-ink-muted">Aktivitas</p>
+          <h1 className="mt-1.5 font-display text-xl leading-snug sm:text-2xl">Riwayat Putar</h1>
           <p className="mt-1 text-sm text-kv-ink-muted">
             {tracks.length > 0 ? `${tracks.length} lagu terakhir yang kamu putar.` : 'Belum ada lagu yang diputar.'}
           </p>

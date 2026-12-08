@@ -13,42 +13,44 @@ import { TrackRowSkeleton } from '../components/ui/Skeleton';
 
 const Favorites = () => {
   const navigate = useNavigate();
-  const user = useAuthStore((s) => s.user);
-  const { tracks, loading, load } = useFavoritesStore();
+  const userId = useAuthStore((s) => s.user?.id);
+  const tracks = useFavoritesStore((s) => s.tracks);
+  const loading = useFavoritesStore((s) => s.loading);
   const actions = useTrackActions();
 
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     let cancelled = false;
     setLoadError(false);
-    load(user.id).then(() => {
-      if (!cancelled) setLoadError(useFavoritesStore.getState().loadedFor !== user.id);
+    useFavoritesStore.getState().load(userId).then(() => {
+      if (!cancelled) setLoadError(useFavoritesStore.getState().loadedFor !== userId);
     });
     return () => { cancelled = true; };
-  }, [user?.id, retry]);
+  }, [userId, retry]);
 
   const totalDuration = tracks.reduce((a, t) => a + (t.duration || 0), 0);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-kv-lg border border-kv-line bg-kv-surface p-5 sm:p-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-kv-line pb-5">
         <div>
-          <h1 className="flex items-center gap-3 font-display text-xl leading-relaxed sm:text-2xl">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-kv-line bg-kv-panel">
-              <Heart size={22} className="text-kv-ink" fill="currentColor" />
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-kv-ink-muted">Koleksi</p>
+          <h1 className="mt-1.5 flex items-center gap-3 font-display text-xl leading-snug sm:text-2xl">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-kv-ink text-kv-panel">
+              <Heart size={18} fill="currentColor" />
             </span>
-            Favorit
+            Lagu Favorit
           </h1>
-          <p className="mt-2 flex flex-wrap gap-2">
+          <p className="mt-2.5 flex flex-wrap gap-2">
             <Badge tone="surface">{tracks.length} lagu</Badge>
             <Badge tone="surface">{formatTotalDuration(totalDuration)}</Badge>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => actions.playAll(tracks)} disabled={tracks.length === 0}>
-            <Play size={15} /> Putar semua
+            <Play size={15} fill="currentColor" /> Putar semua
           </Button>
           <Button size="sm" variant="secondary" onClick={() => actions.shuffleAll(tracks)} disabled={tracks.length === 0}>
             <Shuffle size={15} /> Acak
