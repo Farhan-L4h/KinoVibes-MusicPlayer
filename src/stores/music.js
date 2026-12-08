@@ -909,6 +909,19 @@ const useMusicStore = create((set, get) => ({
     }, 500);
   },
 
+  // Direct live clock read (no Zustand update) so rAF lyric sync avoids 500ms step drift.
+  getLiveTime: () => {
+    const { currentTrack, currentTime } = get();
+    if (!currentTrack) return 0;
+    if (currentTrack.source === 'youtube') return ytPlayer.getTime() || currentTime;
+    if (currentTrack.source === 'spotify' && spotifyMode === 'sdk') return spotifyPlayer.getTime() || currentTime;
+    if (howl?.state() === 'loaded') {
+      const seek = howl.seek();
+      if (typeof seek === 'number' && Number.isFinite(seek)) return seek;
+    }
+    return currentTime;
+  },
+
   _syncLyricIndex: (t) => {
     const { lyrics, currentTrack, currentLyricIndex } = get();
     if (!lyrics?.synced?.length || !currentTrack) return;

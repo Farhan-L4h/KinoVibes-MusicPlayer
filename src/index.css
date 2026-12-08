@@ -484,19 +484,19 @@
     white-space: pre;
     --kv-wf: 0;
     --kv-wy: 0px;
-    --kv-wg: 0;
-    transform: translate3d(0, var(--kv-wy), 0);
+    --kv-ws: 1;
+    transform: translate3d(0, var(--kv-wy), 0) scale(var(--kv-ws));
+    transform-origin: center bottom;
     background-image: linear-gradient(
       90deg,
       var(--kv-lyric-ink) 0%,
-      var(--kv-lyric-ink) calc(var(--kv-wf) * 116% - 16%),
-      color-mix(in srgb, var(--kv-lyric-ink) 38%, transparent) calc(var(--kv-wf) * 116%)
+      var(--kv-lyric-ink) calc(var(--kv-wf) * 128% - 28%),
+      color-mix(in srgb, var(--kv-lyric-ink) 36%, transparent) calc(var(--kv-wf) * 128%)
     );
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    filter: drop-shadow(0 0 calc(var(--kv-wg) * 14px) rgba(255, 255, 255, 0.35));
     will-change: transform;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -505,7 +505,6 @@
       -webkit-text-fill-color: var(--kv-lyric-ink);
       color: var(--kv-lyric-ink);
       transform: none;
-      filter: none;
     }
   }
 

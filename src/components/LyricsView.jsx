@@ -184,23 +184,23 @@ const LyricsView = ({ immersive = false }) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     let raf = 0;
-    let lastTick = -1;
-    let baseTime = 0;
-    let baseStamp = 0;
+    let lastLiveSec = -1;
+    let smoothSec = 0;
+    let lastFrameStamp = 0;
     let paintedEl = null;
     let words = [];
     let timings = [];
-    let values = [];
+    let wfValues = [];
 
     const reset = () => {
       for (const word of words) {
         word.style.removeProperty('--kv-wf');
         word.style.removeProperty('--kv-wy');
-        word.style.removeProperty('--kv-wg');
+        word.style.removeProperty('--kv-ws');
       }
       words = [];
       timings = [];
-      values = [];
+      wfValues = [];
       paintedEl = null;
     };
 
@@ -213,7 +213,7 @@ const LyricsView = ({ immersive = false }) => {
         start: Number(w.dataset.start) || 0,
         end: Number(w.dataset.end) || 0,
       }));
-      values = new Array(next.length).fill(-1);
+      wfValues = new Array(next.length).fill(-1);
       return true;
     };
 
@@ -229,39 +229,51 @@ const LyricsView = ({ immersive = false }) => {
         const { start, end } = timings[i];
         const span = Math.max(120, end - start);
         const progress = clamp01((timeMs - start) / span);
-        const quantized = Math.round(progress * 200) / 200;
-        if (values[i] === quantized) continue;
-        values[i] = quantized;
+        // Smoothstep S-curve for silkier sweep without abrupt start/stop.
+        const smooth = progress * progress * (3 - 2 * progress);
+        if (Math.abs(wfValues[i] - smooth) < 0.002 && progress > 0 && progress < 1) continue;
+        if (wfValues[i] === smooth) continue;
+        wfValues[i] = smooth;
 
-        // Expressive curve: smooth ease-out fill, spring float & glow while word is sung
-        const eased = 1 - Math.pow(1 - quantized, 1.4);
-        const bell = Math.sin(quantized * Math.PI);
-        const lift = -(bell * 3.0 + (quantized >= 1 ? 0.8 : 0));
+        const bell = Math.sin(smooth * Math.PI);
+        const lift = -(bell * 2.6 + (smooth >= 0.999 ? 0.5 : 0));
+        const scale = 1 + bell * 0.032;
 
         const node = words[i];
-        node.style.setProperty('--kv-wf', eased.toFixed(3));
+        node.style.setProperty('--kv-wf', smooth.toFixed(4));
         node.style.setProperty('--kv-wy', `${lift.toFixed(2)}px`);
-        node.style.setProperty('--kv-wg', bell.toFixed(2));
+        node.style.setProperty('--kv-ws', scale.toFixed(4));
       }
     };
 
-    const tick = () => {
+    const tick = (now) => {
       if (document.hidden) {
+        lastFrameStamp = now;
         raf = window.requestAnimationFrame(tick);
         return;
       }
       const store = useMusicStore.getState();
-      if (store.currentTime !== lastTick) {
-        lastTick = store.currentTime;
-        baseTime = store.currentTime;
-        baseStamp = performance.now();
-      }
       if (store.currentTrack?.id !== track.id || !store.lyrics?.synced?.length) return;
-      const elapsed = store.isPlaying ? (performance.now() - baseStamp) / 1000 : 0;
-      const exactSec = baseTime + elapsed;
-      // Keep active line index accurate in real time instead of waiting for 500ms store tick.
-      if (store.isPlaying) store._syncLyricIndex(exactSec);
-      const timeMs = exactSec * 1000 + getLyricsOffset(track.id) + (store.lyrics.baseOffsetMs || 0);
+
+      const dt = lastFrameStamp ? Math.min((now - lastFrameStamp) / 1000, 0.05) : 0;
+      lastFrameStamp = now;
+
+      const liveSec = store.getLiveTime ? store.getLiveTime() : store.currentTime;
+      if (!store.isPlaying) {
+        smoothSec = liveSec;
+      } else if (lastLiveSec < 0 || Math.abs(liveSec - smoothSec) > 0.35) {
+        // Snap immediately on first frame or explicit seek.
+        smoothSec = liveSec;
+      } else {
+        // Advance continuously at frame rate and gently nudge toward live clock (zero micro-jumps).
+        smoothSec += dt;
+        const drift = liveSec - smoothSec;
+        smoothSec += drift * 0.14;
+      }
+      lastLiveSec = liveSec;
+
+      if (store.isPlaying) store._syncLyricIndex(smoothSec);
+      const timeMs = smoothSec * 1000 + getLyricsOffset(track.id) + (store.lyrics.baseOffsetMs || 0);
       paint(useMusicStore.getState(), timeMs);
       if (store.isPlaying) {
         raf = window.requestAnimationFrame(tick);
@@ -270,10 +282,11 @@ const LyricsView = ({ immersive = false }) => {
 
     {
       const store = useMusicStore.getState();
-      lastTick = store.currentTime;
-      baseTime = store.currentTime;
-      baseStamp = performance.now();
-      paint(store, store.currentTime * 1000 + getLyricsOffset(track.id) + (store.lyrics?.baseOffsetMs || 0));
+      const liveSec = store.getLiveTime ? store.getLiveTime() : store.currentTime;
+      smoothSec = liveSec;
+      lastLiveSec = liveSec;
+      lastFrameStamp = performance.now();
+      paint(store, liveSec * 1000 + getLyricsOffset(track.id) + (store.lyrics?.baseOffsetMs || 0));
       if (store.isPlaying) {
         raf = window.requestAnimationFrame(tick);
       }
