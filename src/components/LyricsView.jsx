@@ -23,7 +23,6 @@ const LyricExpressiveWords = ({ line, nextTimeMs }) => {
       <>
         {line.words.map((w, idx) => (
           <span key={idx}>
-            {idx > 0 ? ' ' : ''}
             <span
               className="kv-lyric-word"
               data-kv-word
@@ -32,6 +31,7 @@ const LyricExpressiveWords = ({ line, nextTimeMs }) => {
             >
               {w.text}
             </span>
+            {w.spaceAfter !== false && idx < line.words.length - 1 ? ' ' : ''}
           </span>
         ))}
       </>
@@ -42,8 +42,8 @@ const LyricExpressiveWords = ({ line, nextTimeMs }) => {
   const wordTokens = tokens.filter((t) => !/^\s+$/.test(t));
   const totalChars = Math.max(1, wordTokens.reduce((acc, w) => acc + w.length, 0));
   const start = line.timeMs;
-  const span = Math.max(500, (nextTimeMs ?? start + 4200) - start);
-  // Leave a slight 8% tail cushion so the final word finishes lighting up cleanly before line switch
+  const lineEnd = line.endMs || nextTimeMs || start + 4200;
+  const span = Math.max(500, lineEnd - start);
   const usableSpan = span * 0.92;
   let charCursor = 0;
 
@@ -233,10 +233,10 @@ const LyricsView = ({ immersive = false }) => {
         if (values[i] === quantized) continue;
         values[i] = quantized;
 
-        // Expressive curve: smooth ease-out fill, soft bell-curve float & glow while singing
-        const eased = 1 - Math.pow(1 - quantized, 1.5);
+        // Expressive curve: smooth ease-out fill, spring float & glow while word is sung
+        const eased = 1 - Math.pow(1 - quantized, 1.4);
         const bell = Math.sin(quantized * Math.PI);
-        const lift = -(bell * 2.4 + (quantized >= 1 ? 0.6 : 0));
+        const lift = -(bell * 3.0 + (quantized >= 1 ? 0.8 : 0));
 
         const node = words[i];
         node.style.setProperty('--kv-wf', eased.toFixed(3));
@@ -258,8 +258,11 @@ const LyricsView = ({ immersive = false }) => {
       }
       if (store.currentTrack?.id !== track.id || !store.lyrics?.synced?.length) return;
       const elapsed = store.isPlaying ? (performance.now() - baseStamp) / 1000 : 0;
-      const timeMs = (baseTime + elapsed) * 1000 + getLyricsOffset(track.id) + (store.lyrics.baseOffsetMs || 0);
-      paint(store, timeMs);
+      const exactSec = baseTime + elapsed;
+      // Keep active line index accurate in real time instead of waiting for 500ms store tick.
+      if (store.isPlaying) store._syncLyricIndex(exactSec);
+      const timeMs = exactSec * 1000 + getLyricsOffset(track.id) + (store.lyrics.baseOffsetMs || 0);
+      paint(useMusicStore.getState(), timeMs);
       if (store.isPlaying) {
         raf = window.requestAnimationFrame(tick);
       }
@@ -434,8 +437,8 @@ const LyricsView = ({ immersive = false }) => {
           role="region"
           aria-label="Lirik lagu"
           className={cn(
-            'kv-lyrics kv-scroll relative z-10 h-full overflow-y-auto',
-            immersive ? 'px-0 pb-[30vh] pt-[30vh] sm:pt-[26vh]' : 'min-h-[300px] max-h-[65vh] px-4'
+            'kv-lyrics relative z-10 h-full overflow-y-auto overflow-x-hidden',
+            immersive ? 'kv-no-scrollbar px-1 pb-[30vh] pt-[30vh] sm:pt-[26vh]' : 'kv-scroll min-h-[300px] max-h-[65vh] px-4'
           )}
         >
           {state === 'loading' && (

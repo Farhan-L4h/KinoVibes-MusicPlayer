@@ -53,11 +53,11 @@ const BrowseCard = ({ item, onClick }) => (
           src={item.thumbnail}
           videoId={item.videoId}
           small
-          imgClassName="h-full w-full object-cover grayscale group-hover:grayscale-0 group-focus-visible:grayscale-0"
+          imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           placeholderSize={44}
         />
       ) : item.thumbnail ? (
-        <img src={item.thumbnail} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover grayscale group-hover:grayscale-0 group-focus-visible:grayscale-0" />
+        <img src={item.thumbnail} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
       ) : (
         <span className="flex h-full w-full items-center justify-center bg-kv-muted">
           {item.type === 'artist' ? <UserRound size={44} className="text-kv-ink-muted" /> : <Disc3 size={44} className="text-kv-ink-muted" />}
@@ -171,7 +171,7 @@ const Search = () => {
         }
         const [sug, tracks] = await Promise.all([
           suggestYouTube(term).catch(() => []),
-          searchYouTube(term, 'song', 5).catch(() => []),
+          searchYouTube(term, 'song', 5, { scope: 'search-suggest' }).catch(() => []),
         ]);
         setSuggestions(sug || []);
         setQuickTracks((tracks || []).filter((t) => t.videoId));

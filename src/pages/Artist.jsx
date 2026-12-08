@@ -35,7 +35,7 @@ const AlbumTile = ({ album, onOpen }) => (
           alt=""
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover grayscale transition-[filter] group-hover:grayscale-0 group-focus-visible:grayscale-0"
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
       ) : (
         <span className="flex h-full w-full items-center justify-center text-kv-ink-muted">
@@ -86,35 +86,23 @@ const Artist = () => {
     setError('');
 
     (async () => {
-      // ytApi keeps one shared search controller, so these run one after another
-      // instead of cancelling each other.
-      let songItems = [];
-      let albumItems = [];
-      let artistItems = [];
-      let songError = '';
-      try {
-        songItems = await searchYouTube(artistName, 'song', 24);
-      } catch (err) {
-        if (cancelled) return;
-        songError = err?.message || 'Lagu artis ini belum bisa dimuat.';
-      }
+      const [songRes, albumRes, artistRes, localRes] = await Promise.allSettled([
+        searchYouTube(artistName, 'song', 24, { scope: 'artist-song' }),
+        searchYouTube(artistName, 'album', 24, { scope: 'artist-album' }),
+        searchYouTube(artistName, 'artist', 4, { scope: 'artist-profile' }),
+        user?.id ? searchMusic(artistName, user.id, 40) : Promise.resolve([]),
+      ]);
       if (cancelled) return;
-      try {
-        albumItems = await searchYouTube(artistName, 'album', 24);
-      } catch { /* album shelf is optional */ }
-      if (cancelled) return;
-      try {
-        artistItems = await searchYouTube(artistName, 'artist', 4);
-      } catch { /* header card is optional */ }
 
-      let myTracks = [];
-      if (user?.id) {
-        try {
-          const rows = await searchMusic(artistName, user.id, 40);
-          myTracks = rows.filter((track) => sameName(track.artist, artistName));
-        } catch { /* library is optional */ }
-      }
-      if (cancelled) return;
+      const songItems = songRes.status === 'fulfilled' ? songRes.value : [];
+      const songError = songRes.status === 'rejected'
+        ? songRes.reason?.message || 'Lagu artis ini belum bisa dimuat.'
+        : '';
+      const albumItems = albumRes.status === 'fulfilled' ? albumRes.value : [];
+      const artistItems = artistRes.status === 'fulfilled' ? artistRes.value : [];
+      const myTracks = localRes.status === 'fulfilled'
+        ? (localRes.value || []).filter((track) => sameName(track.artist, artistName))
+        : [];
 
       const ytAlbums = albumItems
         .filter((item) => item?.title && (!item.artist || sameName(item.artist, artistName)))
@@ -211,7 +199,7 @@ const Artist = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="rounded-kv-panel border border-kv-line bg-kv-surface p-4 sm:p-6">
+      <header className="kv-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
           <span className="block h-24 w-24 shrink-0 overflow-hidden rounded-full border border-kv-line bg-kv-muted sm:h-32 sm:w-32">
             {avatar ? (
@@ -223,8 +211,7 @@ const Artist = () => {
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-kv-ink-muted">Artis</p>
-            <h1 className="mt-1 break-words font-display text-2xl leading-tight tracking-tight sm:text-4xl">
+            <h1 className="break-words font-display text-2xl leading-tight tracking-tight sm:text-3xl">
               {artistName || 'Artis'}
             </h1>
             <p className="mt-1.5 text-sm text-kv-ink-muted">

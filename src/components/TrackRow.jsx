@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Play, Heart, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMusicStore } from '../stores/music';
@@ -8,7 +9,7 @@ import EqBars from './ui/EqBars';
 import TrackMenu from './TrackMenu';
 import TrackArt from './TrackArt';
 
-const TrackRow = ({
+const TrackRow = memo(({
   track,
   index = 0,
   list,
@@ -21,15 +22,12 @@ const TrackRow = ({
   isFirst,
   isLast,
 }) => {
-  const currentTrack = useMusicStore((s) => s.currentTrack);
-  const isPlaying = useMusicStore((s) => s.isPlaying);
-  const isFavorite = useFavoritesStore((s) => s.isFavorite);
+  const active = useMusicStore(
+    (s) => s.currentTrack?.id === track.id || (!!track.videoId && s.currentTrack?.videoId === track.videoId)
+  );
+  const isPlaying = useMusicStore((s) => active && s.isPlaying);
+  const fav = useFavoritesStore((s) => s.isFavorite(track));
   const actions = useTrackActions();
-
-  const active =
-    currentTrack?.id === track.id ||
-    (!!track.videoId && currentTrack?.videoId === track.videoId);
-  const fav = isFavorite(track);
 
   return (
     <div
@@ -158,6 +156,8 @@ const TrackRow = ({
       </div>
     </div>
   );
-};
+});
+
+TrackRow.displayName = 'TrackRow';
 
 export default TrackRow;

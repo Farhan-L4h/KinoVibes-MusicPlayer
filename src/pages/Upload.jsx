@@ -92,6 +92,7 @@ const Upload = () => {
       toast.error('Sampul harus JPG, PNG, WEBP, atau GIF.');
       return;
     }
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
     setCoverFile(file);
     setCoverPreview(URL.createObjectURL(file));
   };
@@ -106,6 +107,7 @@ const Upload = () => {
   };
 
   const reset = () => {
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
     setAudioFile(null);
     setCoverFile(null);
     setCoverPreview(null);

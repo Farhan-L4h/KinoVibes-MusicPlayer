@@ -74,6 +74,7 @@ const EditTrackModal = () => {
       toast.error('File harus berupa gambar (JPG, PNG, WebP)');
       return;
     }
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
     setCoverFile(file);
     const url = URL.createObjectURL(file);
     setCoverPreview(url);

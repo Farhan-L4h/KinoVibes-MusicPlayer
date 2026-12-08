@@ -75,7 +75,10 @@ const Home = () => {
     return () => { cancelled = true; };
   }, [user?.id, retry]);
 
-  const recent = useMemo(() => getRecentTracks().slice(0, 12), [currentTrack?.id]);
+  const recent = useMemo(() => {
+    void currentTrack?.id;
+    return getRecentTracks().slice(0, 12);
+  }, [currentTrack?.id]);
   const liked = currentTrack && isFavorite(currentTrack);
 
   useEffect(() => {
@@ -176,10 +179,10 @@ const Home = () => {
                 <button type="button" onClick={() => actions.toggleLike(currentTrack)} aria-label={liked ? 'Hapus dari favorit' : 'Tambah ke favorit'} aria-pressed={!!liked} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-kv-line hover:bg-kv-surface"><Heart size={18} fill={liked ? 'currentColor' : 'none'} /></button>
               </div>
               <div className="mt-4 sm:mt-6"><Transport waveform /></div>
-              <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
-                <Button size="sm" variant="secondary" onClick={() => actions.openAddToPlaylist(currentTrack)}><ListMusic size={15} /> Ke playlist</Button>
-                <Button size="sm" variant="ghost" onClick={() => navigate('/lyrics')}><Mic2 size={15} /> Lirik</Button>
-              </div>
+          <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
+            <Button size="sm" variant="secondary" onClick={() => actions.openAddToPlaylist(currentTrack)}><ListMusic size={15} /> Ke playlist</Button>
+            <Button size="sm" variant="ghost" onClick={() => useMusicStore.getState().setNowPlayingOpen(true, 'lyrics')}><Mic2 size={15} /> Lirik</Button>
+          </div>
             </div>
           ) : (
             <div className="mt-6 space-y-3">
@@ -192,10 +195,9 @@ const Home = () => {
 
         <div className="kv-stagger min-w-0 space-y-5 sm:space-y-6">
           <section>
-            <p className="mb-3 font-mono text-xs text-kv-ink-muted">Music Categories</p>
             <h2 className="font-display text-xl leading-relaxed sm:text-2xl">Musik untuk<br className="hidden sm:block" /> suasana hari ini.</h2>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {CATEGORIES.map((q) => <Link key={q} to={`/search?q=${encodeURIComponent(q)}&src=yt`} className="inline-flex min-h-11 items-center rounded-full border border-kv-line-strong px-4 py-2 text-xs transition-colors hover:bg-kv-ink hover:text-kv-panel">{q}</Link>)}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {CATEGORIES.map((q) => <Link key={q} to={`/search?q=${encodeURIComponent(q)}&src=yt`} className="inline-flex min-h-10 items-center rounded-full border border-kv-line-strong px-4 py-1.5 text-xs font-semibold transition-colors hover:bg-kv-ink hover:text-kv-panel">{q}</Link>)}
             </div>
           </section>
           <section>

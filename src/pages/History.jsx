@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History as HistoryIcon, Play, Search, Trash2 } from 'lucide-react';
 import { clearRecentTracks, getRecentTracks, useMusicStore } from '../stores/music';
@@ -29,9 +29,12 @@ const History = () => {
   const actions = useTrackActions();
   const [tracks, setTracks] = useState(() => getRecentTracks());
 
-  // Reload when the active track changes so a play from any row lands here too.
+  // Refresh from storage whenever the active track changes.
+  useEffect(() => {
+    setTracks(getRecentTracks());
+  }, [currentTrack?.id]);
+
   const groups = useMemo(() => {
-    void currentTrack?.id;
     const map = new Map();
     for (const track of tracks) {
       const label = dayLabel(track.savedAt || Date.now());
@@ -39,7 +42,7 @@ const History = () => {
       map.get(label).push(track);
     }
     return [...map.entries()];
-  }, [tracks, currentTrack?.id]);
+  }, [tracks]);
 
   const clear = () => {
     clearRecentTracks();
@@ -50,8 +53,7 @@ const History = () => {
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-kv-ink-muted">Kamu</p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-xl leading-relaxed sm:text-2xl">
+          <h1 className="flex items-center gap-2 font-display text-xl leading-relaxed sm:text-2xl">
             <HistoryIcon size={20} /> Riwayat putar
           </h1>
           <p className="mt-1 text-sm text-kv-ink-muted">

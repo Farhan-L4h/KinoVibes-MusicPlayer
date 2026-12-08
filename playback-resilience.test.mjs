@@ -328,6 +328,11 @@ async function musicHarness(resolve = async () => 'audio.mp3') {
     '../player/analyser': { probeCors: async () => 'none', withCorsAudio: (_c, fn) => fn(), tapHowl: () => false, markLive: () => {} },
     '../services/spotifyApi': { isSpotifyConfigured: () => false, isSpotifyConnected: () => false, getSpotifyTrackPreview: async () => null },
     '../services/ytApi': { getRelatedYouTube: async () => [], getRelatedByQuery: async () => [] },
+    '../lib/recommend': {
+      rankRecommendations: (_seed, pool) => pool || [],
+      trackKey: (t) => `${t?.title || ''}|${t?.artist || ''}`,
+      normalizeText: (v) => String(v || '').toLowerCase().trim(),
+    },
     '../player/mediaSession': { updateMediaMetadata() {}, updateMediaPosition() {}, clearMediaSession() {}, bindMediaActions: (actions) => { mediaActions = actions; } },
     '../services/lyricsApi': { getLyricsOffset: () => 0 }, '../lib/lrc': { findActiveLine: () => -1 },
     './toast': { toast: { error() {}, info() {}, success() {} } },
@@ -548,4 +553,37 @@ test('YouTube pending mounts respect pause/destroy and latest video; obsolete ev
   const pending = h2.api.ytPlayer.mount('frame', 'a', h2.hooks);
   h2.api.ytPlayer.destroy(); h2.install(); await pending;
   assert.equal(h2.players.length, 0);
+});
+
+test('recommend ranks candidates with artist cooldown, per-artist cap, and skipped artist penalty', async () => {
+  const { api } = await load('./src/lib/recommend.js');
+  const seed = { id: 'seed', title: 'Lagu Utama', artist: 'Tulus', duration: 220 };
+  const pool = [
+    { id: '1', title: 'Lagu Utama (Karaoke)', artist: 'Tulus', duration: 220 },
+    { id: '2', title: 'Hati-Hati di Jalan', artist: 'Tulus', duration: 240 },
+    { id: '3', title: 'Monokrom', artist: 'Tulus', duration: 215 },
+    { id: '4', title: 'Sepatu', artist: 'Tulus', duration: 210 },
+    { id: '5', title: 'Sial', artist: 'Mahalini', duration: 240 },
+    { id: '6', title: 'Runtuh', artist: 'Feby Putri', duration: 225 },
+    { id: '7', title: 'Bertaut', artist: 'Nadin Amizah', duration: 310 },
+    { id: '8', title: 'Short Clip', artist: 'Spammer', duration: 20 },
+  ];
+  const ranked = api.rankRecommendations(seed, pool, {
+    skippedArtists: new Set(['mahalini']),
+    maxPerArtist: 2,
+    limit: 10,
+  });
+  // Karaoke (id 1) and short clip (id 8) filtered out
+  assert.equal(ranked.some((t) => t.id === '1' || t.id === '8'), false);
+  // Tulus capped at max 2 tracks
+  assert.equal(ranked.filter((t) => t.artist === 'Tulus').length, 2);
+  // Never plays two tracks by same artist back-to-back
+  for (let i = 1; i < ranked.length; i++) {
+    assert.notEqual(ranked[i].artist, ranked[i - 1].artist);
+  }
+  // Skipped artist Mahalini ranked below non-skipped artists Feby Putri & Nadin Amizah
+  const mahaliniIdx = ranked.findIndex((t) => t.artist === 'Mahalini');
+  const febyIdx = ranked.findIndex((t) => t.artist === 'Feby Putri');
+  const nadinIdx = ranked.findIndex((t) => t.artist === 'Nadin Amizah');
+  assert.ok(mahaliniIdx > febyIdx && mahaliniIdx > nadinIdx);
 });

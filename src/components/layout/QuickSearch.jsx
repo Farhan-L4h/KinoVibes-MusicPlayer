@@ -51,7 +51,7 @@ export default function QuickSearch() {
     try {
       const [sug, res] = await Promise.all([
         suggestYouTube(term, { signal: controller.signal }).catch(() => []),
-        searchYouTube(term, 'song', 5, { signal: controller.signal }).catch(() => []),
+        searchYouTube(term, 'song', 5, { signal: controller.signal, scope: 'quick-search' }).catch(() => []),
       ]);
       if (controller.signal.aborted) return;
       setSuggestions(sug || []);

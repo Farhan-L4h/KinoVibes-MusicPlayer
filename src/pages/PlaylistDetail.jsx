@@ -150,8 +150,17 @@ const PlaylistDetail = () => {
       </button>
 
       <header className="kv-card flex flex-col gap-5 p-5 sm:flex-row sm:items-end sm:p-6">
-        <span className="flex h-36 w-36 shrink-0 items-center justify-center rounded-kv border border-kv-line bg-kv-muted sm:h-44 sm:w-44">
-          <ListMusic size={56} className="text-kv-ink-muted" />
+        <span className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-kv border border-kv-line bg-kv-muted sm:h-44 sm:w-44">
+          {playlist.cover_image || playlist.coverImage || tracks[0]?.albumArt ? (
+            <img
+              src={playlist.cover_image || playlist.coverImage || tracks[0]?.albumArt}
+              alt=""
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <ListMusic size={56} className="text-kv-ink-muted" />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <Badge tone="surface">Playlist</Badge>

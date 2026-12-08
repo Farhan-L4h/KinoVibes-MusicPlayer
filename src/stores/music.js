@@ -10,7 +10,7 @@ import { updateMediaMetadata, updateMediaPosition, bindMediaActions, clearMediaS
 import { getLyricsOffset } from '../services/lyricsApi';
 import { findActiveLine } from '../lib/lrc';
 import { getRelatedYouTube, getRelatedByQuery } from '../services/ytApi';
-import { rankRecommendations, trackKey } from '../lib/recommend';
+import { rankRecommendations, trackKey, normalizeText } from '../lib/recommend';
 import { toast } from './toast';
 
 const SESSION_KEY = 'kv-session';
@@ -33,8 +33,22 @@ let lastSessionSnapshot = null;
 let lastPersistedSecond = -1;
 let spotifyMode = null; // 'sdk' (Premium, full track) | 'preview' (30s via Howler)
 let lastSpotifyPos = 0;
+let shuffleBag = [];
+const skippedArtists = new Set();
 const RETRY_DELAYS = [1000, 2000, 4000];
 const AUDIO_TIMEOUT = 20_000;
+
+const refillShuffleBag = (length, excludeIndex) => {
+  const indices = [];
+  for (let i = 0; i < length; i += 1) {
+    if (i !== excludeIndex) indices.push(i);
+  }
+  for (let i = indices.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices;
+};
 
 const cancelAudioWork = () => {
   // Increment BEFORE clearing timers so any in-flight timeout/retry callbacks
@@ -315,6 +329,18 @@ const useMusicStore = create((set, get) => ({
     const playlist = index >= 0 ? list : [track, ...list];
     const currentIndex = index >= 0 ? index : 0;
 
+    // Reset shuffle bag if playlist identity changed; otherwise remove played index.
+    const prevPlaylist = get().playlist;
+    const sameList =
+      prevPlaylist.length === playlist.length &&
+      prevPlaylist[0]?.id === playlist[0]?.id &&
+      prevPlaylist[prevPlaylist.length - 1]?.id === playlist[playlist.length - 1]?.id;
+    if (!sameList) {
+      shuffleBag = [];
+    } else {
+      shuffleBag = shuffleBag.filter((idx) => idx !== currentIndex);
+    }
+
     set({
       currentTrack: track,
       playlist,
@@ -415,12 +441,30 @@ const useMusicStore = create((set, get) => ({
   },
 
   nextTrack: (auto = false) => {
-    const { queue, playlist, currentIndex, shuffle, repeat } = get();
+    const { queue, playlist, currentIndex, shuffle, repeat, currentTrack, currentTime, duration } = get();
+
+    // Track early manual skips (< 20s and < 25% of track) to demote that artist in autoplay radio.
+    if (!auto && currentTrack?.artist && currentTime > 0 && currentTime < 20 && (!duration || currentTime / duration < 0.25)) {
+      const artistNorm = normalizeText(String(currentTrack.artist).split(/[,&/]|\bx\b|\band\b/i)[0]);
+      if (artistNorm) {
+        skippedArtists.add(artistNorm);
+        if (skippedArtists.size > 15) skippedArtists.delete(skippedArtists.values().next().value);
+      }
+    }
 
     if (queue.length > 0) {
       const [next, ...rest] = queue;
       set({ queue: rest });
-      get().playTrack(next, playlist.some((t) => t.id === next.id) ? playlist : [next, ...playlist]);
+      // Keep original playlist intact instead of mutating it with queued items.
+      const inPlaylist = playlist.some((t) => t.id === next.id);
+      if (inPlaylist) {
+        get().playTrack(next, playlist);
+      } else {
+        // Insert right after currentIndex so previous/next continues the playlist naturally.
+        const insertAt = Math.max(0, currentIndex + 1);
+        const nextList = [...playlist.slice(0, insertAt), next, ...playlist.slice(insertAt)];
+        get().playTrack(next, nextList);
+      }
       return;
     }
 
@@ -428,9 +472,11 @@ const useMusicStore = create((set, get) => ({
 
     let nextIndex;
     if (shuffle && playlist.length > 1) {
-      do {
-        nextIndex = Math.floor(Math.random() * playlist.length);
-      } while (nextIndex === currentIndex);
+      shuffleBag = shuffleBag.filter((idx) => idx >= 0 && idx < playlist.length && idx !== currentIndex);
+      if (shuffleBag.length === 0) {
+        shuffleBag = refillShuffleBag(playlist.length, currentIndex);
+      }
+      nextIndex = shuffleBag.shift();
     } else {
       nextIndex = currentIndex + 1;
       if (nextIndex >= playlist.length) {
@@ -441,6 +487,7 @@ const useMusicStore = create((set, get) => ({
           const radio = get().autoplayQueue;
           if (get().autoplay && radio.length > 0) {
             const [next, ...rest] = radio;
+            set({ autoplayQueue: rest });
             get().playTrack(next, [next, ...rest]);
             return;
           }
@@ -584,7 +631,7 @@ const useMusicStore = create((set, get) => ({
     let items = [];
     try {
       if (currentTrack.source === 'youtube' && currentTrack.videoId) {
-        items = await getRelatedYouTube(currentTrack.videoId, { limit: 20 });
+        items = await getRelatedYouTube(currentTrack.videoId, { limit: 35 });
       } else {
         items = await getRelatedByQuery(`${currentTrack.title || ''} ${currentTrack.artist || ''}`.trim());
       }
@@ -593,21 +640,30 @@ const useMusicStore = create((set, get) => ({
     }
     if (token !== playToken || get().currentTrack?.id !== currentTrack.id) return [];
     const { queue, playlist, autoplayQueue } = get();
+    const recentTracks = getRecentTracks();
     const excludeIds = new Set([
       currentTrack.id,
       ...queue.map((t) => t.id),
       ...playlist.map((t) => t.id),
       ...autoplayQueue.map((t) => t.id),
-      ...getRecentTracks().map((t) => t.id),
+      ...recentTracks.slice(0, 40).map((t) => t.id),
     ]);
     // Excluding the same song under another video id keeps the radio from
     // replaying a track that is already in the queue as a duplicate upload.
     const excludeKeys = new Set([
       trackKey(currentTrack),
+      ...queue.map(trackKey),
       ...playlist.map(trackKey),
-      ...getRecentTracks().slice(0, 30).map(trackKey),
+      ...recentTracks.slice(0, 30).map(trackKey),
     ]);
-    return rankRecommendations(currentTrack, items, { excludeIds, excludeKeys, limit: 25 });
+    return rankRecommendations(currentTrack, items, {
+      excludeIds,
+      excludeKeys,
+      recentTracks,
+      skippedArtists,
+      limit: 25,
+      maxPerArtist: 2,
+    });
   },
 
   _prefetchRelated: async () => {
@@ -912,6 +968,8 @@ const useMusicStore = create((set, get) => ({
 
   stopAndClear: () => {
     playToken++;
+    shuffleBag = [];
+    skippedArtists.clear();
     markLive(false);
     cancelAudioWork();
     audioPlayback = null;

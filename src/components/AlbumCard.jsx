@@ -5,7 +5,7 @@ const AlbumCard = ({ album, onClick, onPlay }) => (
     <button type="button" onClick={onClick} className="kv-lift block w-full overflow-hidden rounded-kv border border-kv-line bg-kv-surface text-left transition-colors hover:border-kv-ink" aria-label={`Buka album ${album.name}`}>
       <span className="relative block aspect-square w-full overflow-hidden bg-kv-muted">
         {album.coverArt ? (
-          <img src={album.coverArt} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover grayscale transition-[filter] group-hover:grayscale-0 group-focus-within:grayscale-0" />
+          <img src={album.coverArt} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         ) : (
           <span className="flex h-full w-full items-center justify-center text-kv-ink-muted"><Disc3 size={52} /></span>
         )}

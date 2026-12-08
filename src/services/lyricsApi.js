@@ -79,11 +79,17 @@ const fetchLrclib = async (track, signal) => {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Gagal mencari lirik (${res.status})`);
   const body = await res.json();
-  if (!body.syncedLyrics && !body.plainLyrics) return null;
+  if (!body.wordSyncedLines?.length && !body.syncedLyrics && !body.plainLyrics) return null;
+  const synced = body.wordSyncedLines?.length
+    ? body.wordSyncedLines
+    : body.syncedLyrics
+      ? parseLrc(body.syncedLyrics).lines
+      : null;
   return {
-    synced: body.syncedLyrics ? parseLrc(body.syncedLyrics).lines : null,
+    synced,
     plain: body.plainLyrics || null,
-    source: 'lrclib',
+    source: body.wordSyncedLines?.length ? 'betterlyrics' : 'lrclib',
+    wordSynced: !!body.wordSyncedLines?.length,
     baseOffsetMs: 0,
     trackName: body.trackName,
     artistName: body.artistName,

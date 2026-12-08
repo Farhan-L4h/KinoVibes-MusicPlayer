@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ListMusic, Plus, Loader2 } from 'lucide-react';
+import { ListMusic, Plus, Loader2, ListPlus } from 'lucide-react';
 import { useAuthStore } from '../stores/auth';
 import { usePlaylistStore } from '../stores/playlist';
 import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import EmptyState from '../components/ui/EmptyState';
+import ImportPlaylistModal from '../components/ImportPlaylistModal';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { toast } from '../stores/toast';
 
@@ -15,6 +16,7 @@ const Playlists = () => {
   const user = useAuthStore((s) => s.user);
   const { playlists, loading, error, loadUserPlaylists, createPlaylist } = usePlaylistStore();
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,9 +49,14 @@ const Playlists = () => {
           <h1 className="font-display text-xl leading-relaxed sm:text-2xl">Playlist</h1>
           <p className="mt-1 text-sm text-kv-ink-muted">Kumpulan lagu untuk setiap suasana.</p>
         </div>
-        <Button onClick={() => setCreating(true)}>
-          <Plus size={17} /> Buat playlist
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setImporting(true)}>
+            <ListPlus size={16} /> Impor YouTube
+          </Button>
+          <Button onClick={() => setCreating(true)}>
+            <Plus size={17} /> Buat playlist
+          </Button>
+        </div>
       </header>
 
       {loading && playlists.length === 0 ? (
@@ -74,8 +81,12 @@ const Playlists = () => {
               onClick={() => navigate(`/playlists/${p.id}`)}
               className="group min-w-0 overflow-hidden rounded-kv border border-kv-line bg-kv-surface text-left transition-colors hover:border-kv-ink"
             >
-              <span className="flex aspect-square w-full items-center justify-center bg-kv-muted">
-                <ListMusic size={48} className="text-kv-ink-muted" />
+              <span className="flex aspect-square w-full items-center justify-center overflow-hidden bg-kv-muted">
+                {p.coverImage || p.cover_image ? (
+                  <img src={p.coverImage || p.cover_image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                ) : (
+                  <ListMusic size={48} className="text-kv-ink-muted" />
+                )}
               </span>
               <span className="block p-3">
                 <span className="block truncate text-sm font-semibold leading-tight">{p.name}</span>
@@ -120,6 +131,7 @@ const Playlists = () => {
           </div>
         </form>
       </Modal>
+      <ImportPlaylistModal open={importing} onClose={() => setImporting(false)} />
     </div>
   );
 };
