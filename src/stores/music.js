@@ -16,6 +16,7 @@ import { toast } from './toast';
 const SESSION_KEY = 'kv-session';
 const PREFS_KEY = 'kv-prefs';
 const RECENT_KEY = 'kv-recent';
+const PLAYS_KEY = 'kv-plays';
 
 let howl = null;
 let pollTimer = null;
@@ -100,6 +101,13 @@ const stopPolling = () => {
   }
 };
 
+// One line per start, capped. The recent list dedupes, so it cannot show counts.
+const logPlay = (track) => {
+  const plays = loadJson(PLAYS_KEY, []);
+  plays.push({ a: track.artist || '', at: Date.now() });
+  saveJson(PLAYS_KEY, plays.slice(-1000));
+};
+
 const pushRecent = (track) => {
   if (!track?.id) return;
   const recent = loadJson(RECENT_KEY, []).filter((t) => t.id !== track.id);
@@ -121,9 +129,12 @@ const pushRecent = (track) => {
     savedAt: Date.now(),
   });
   saveJson(RECENT_KEY, recent.slice(0, 200));
+  logPlay(track);
 };
 
 export const getRecentTracks = () => loadJson(RECENT_KEY, []);
+
+export const getPlays = () => loadJson(PLAYS_KEY, []);
 
 export const clearRecentTracks = () => {
   try {

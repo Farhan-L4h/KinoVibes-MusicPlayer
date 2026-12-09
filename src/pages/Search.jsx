@@ -85,7 +85,7 @@ const Search = () => {
   const initialQ = params.get('q') || '';
   const [input, setInput] = useState(initialQ);
   const [query, setQuery] = useState(initialQ);
-  const [src, setSrc] = useState(['library', 'spotify'].includes(params.get('src')) ? params.get('src') : 'yt');
+  const [src, setSrc] = useState(['library', 'spotify', 'all'].includes(params.get('src')) ? params.get('src') : 'yt');
   const [type, setType] = useState(TYPE_TABS.some((t) => t.value === params.get('type')) ? params.get('type') : 'song');
   const [items, setItems] = useState([]);
   const [state, setState] = useState(initialQ ? 'loading' : 'idle');
@@ -136,6 +136,16 @@ const Search = () => {
           if (cancelled) return;
           setItems(rows);
           setState(rows.length ? 'ready' : 'empty');
+        } else if (src === 'all') {
+          // Library first: your own uploads are the rarest match.
+          const [rows, raw] = await Promise.all([
+            searchMusic(trimmed, user.id).catch(() => []),
+            searchYouTube(trimmed, 'song', 16).catch(() => []),
+          ]);
+          if (cancelled) return;
+          const merged = [...rows, ...raw.filter((i) => i.videoId).map(ytItemToTrack)];
+          setItems(merged);
+          setState(merged.length ? 'ready' : 'empty');
         } else if (src === 'spotify') {
           const rows = await searchSpotify(trimmed, 24);
           if (cancelled) return;
@@ -188,7 +198,7 @@ const Search = () => {
   }, []);
 
   const tracks = useMemo(() => {
-    if (src === 'library' || src === 'spotify') return items;
+    if (src === 'library' || src === 'spotify' || src === 'all') return items;
     if (type === 'song' || type === 'video') return items.filter((i) => i.videoId).map(ytItemToTrack);
     return [];
   }, [items, src, type]);
@@ -340,6 +350,7 @@ const Search = () => {
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
           tabs={[
+            { value: 'all', label: 'Semua' },
             { value: 'yt', label: 'YouTube Music' },
             ...(isSpotifyConnected() ? [{ value: 'spotify', label: 'Spotify' }] : []),
             { value: 'library', label: 'Library kamu' },

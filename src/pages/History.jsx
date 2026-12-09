@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { History as HistoryIcon, Play, Search, Trash2 } from 'lucide-react';
-import { clearRecentTracks, getRecentTracks, useMusicStore } from '../stores/music';
+import { clearRecentTracks, getPlays, getRecentTracks, useMusicStore } from '../stores/music';
+import { summarizePlays } from '../lib/stats';
 import TrackRow from '../components/TrackRow';
 import EmptyState from '../components/ui/EmptyState';
 import Button from '../components/ui/Button';
@@ -33,6 +34,8 @@ const History = () => {
   useEffect(() => {
     setTracks(getRecentTracks());
   }, [currentTrack?.id]);
+
+  const summary = summarizePlays(getPlays());
 
   const groups = useMemo(() => {
     const map = new Map();
@@ -72,6 +75,21 @@ const History = () => {
           )}
         </div>
       </header>
+
+      {summary.week > 0 && (
+        <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-kv border border-kv-line bg-kv-surface px-4 py-3">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-kv-ink-muted">7 hari</p>
+            <p className="font-display text-lg leading-snug">{summary.week} putar</p>
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-kv-ink-muted">Paling sering</p>
+            <p className="truncate text-sm">
+              {summary.artists.map((a) => `${a.name} (${a.count})`).join(' · ')}
+            </p>
+          </div>
+        </section>
+      )}
 
       {tracks.length === 0 ? (
         <EmptyState

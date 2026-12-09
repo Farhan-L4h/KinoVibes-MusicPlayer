@@ -1,0 +1,13 @@
+{
+  "name": "KinoVibe — Music Player",
+  "short_name": "KinoVibe",
+  "description": "Music player pribadi: YouTube, library sendiri, lirik tersinkron.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0b0a",
+  "theme_color": "#0b0b0a",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
