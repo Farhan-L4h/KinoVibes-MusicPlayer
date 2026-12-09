@@ -139,6 +139,8 @@ export const getPlays = () => loadJson(PLAYS_KEY, []);
 export const clearRecentTracks = () => {
   try {
     localStorage.removeItem(RECENT_KEY);
+    // The 7-day summary reads the play log, so clearing history must clear it too.
+    localStorage.removeItem(PLAYS_KEY);
   } catch {
     /* ignore */
   }
