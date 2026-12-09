@@ -189,12 +189,14 @@ const Search = () => {
     [src]
   );
 
+  // Close on click, not mousedown: the panel is in flow, so closing it on
+  // mousedown moves the tab row up and the click never lands on the tab.
   useEffect(() => {
     const onClick = (e) => {
       if (!boxRef.current?.contains(e.target)) setSuggestOpen(false);
     };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
   }, []);
 
   const tracks = useMemo(() => {
@@ -297,8 +299,9 @@ const Search = () => {
           </Button>
         </form>
 
+        {/* In flow, not absolute: an overlay would eat the first click on the tab row. */}
         {suggestOpen && (suggestions.length > 0 || quickTracks.length > 0) && (
-          <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-kv border border-kv-line bg-kv-surface shadow-kv-lg sm:right-24">
+          <div className="mt-2 overflow-hidden rounded-kv border border-kv-line bg-kv-surface shadow-kv-lg">
             {suggestionList.map((s, i) => (
               <button
                 key={s}
