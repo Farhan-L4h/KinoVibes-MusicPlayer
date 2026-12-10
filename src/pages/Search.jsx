@@ -474,7 +474,8 @@ const Search = () => {
           </p>
           <div className="space-y-1.5">
             {tracks.map((t, i) => (
-              <TrackRow key={t.id} track={t} index={i} list={tracks} />
+              // Same fallback as Artist.jsx: a track without an id must not lose its key.
+              <TrackRow key={t.id || `${t.videoId}-${i}`} track={t} index={i} list={tracks} />
             ))}
           </div>
         </section>
