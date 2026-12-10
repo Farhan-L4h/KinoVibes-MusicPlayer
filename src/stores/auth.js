@@ -41,13 +41,16 @@ export const useAuthStore = create((set) => ({
       const profile = await getUserProfile(user.id);
       if (req !== profileReq) return;
       const notice = gateNoticeFor(profile);
-      if (notice) {
+      // Only a pending account keeps its session, so the gate can unlock without
+      // a new login. Banned and rejected accounts still lose the session.
+      const pending = !profile?.is_banned && (profile?.status || 'approved') === 'pending';
+      if (notice && !pending) {
         await signOut().catch(() => {});
         if (req !== profileReq) return;
         set({ user: null, profile: null, gateNotice: notice });
         return;
       }
-      set({ profile });
+      set({ profile, gateNotice: notice });
     });
   },
 

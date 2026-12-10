@@ -54,10 +54,9 @@ export const assertAccountAllowed = async (user) => {
     await supabase.auth.signOut();
     throw new Error('Pendaftaran akun kamu ditolak admin.');
   }
-  if (status !== 'approved') {
-    await supabase.auth.signOut();
-    throw new Error('Akun kamu menunggu persetujuan admin. Coba masuk lagi setelah disetujui.');
-  }
+  // A pending account keeps its session: the gate opens by itself when an admin
+  // approves, so the user does not have to type the password again.
+  if (status !== 'approved') return profile;
   return profile;
 };
 
