@@ -107,10 +107,18 @@ export const searchYouTube = async (query, type = 'song', limit = 20, { signal, 
     return hit;
   }
 
-  const controller = beginRequest(reqKey);
+  let controller = beginRequest(reqKey);
   try {
     const params = new URLSearchParams({ q: query, type, limit: String(limit) });
-    const { res, body } = await requestJson(`/api/yt-search?${params}`, controller, signal);
+    let res, body;
+    try {
+      ({ res, body } = await requestJson(`/api/yt-search?${params}`, controller, signal));
+    } catch (err) {
+      // A cold server can pass the 12s timeout; one retry reaches the warm function.
+      if (err?.name !== 'TimeoutError' || signal?.aborted) throw err;
+      controller = beginRequest(reqKey);
+      ({ res, body } = await requestJson(`/api/yt-search?${params}`, controller, signal));
+    }
     if (controller.signal.aborted) throw controller.signal.reason;
     if (!res.ok) throw new Error(body.error || 'Pencarian YouTube gagal.');
     return remember(cacheKey, dedupeItems(body.items || []));

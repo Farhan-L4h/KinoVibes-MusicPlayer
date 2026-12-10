@@ -269,8 +269,11 @@ test('YouTube suggestions cancel on short input and external abort, without cach
   external.abort();
   await cancelled;
   const timed = assert.rejects(h.api.searchYouTube('slow'), { name: 'TimeoutError' });
+  // Two ticks: the first timeout starts the single retry, the second ends it.
+  await h.time.tick(12_000);
   await h.time.tick(12_000);
   await timed;
+  assert.equal(signals.length, 4);
   assert.ok(signals.every((signal) => signal.aborted));
 });
 
