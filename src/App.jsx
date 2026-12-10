@@ -17,6 +17,7 @@ const Playlists = lazy(() => import('./pages/Playlists'));
 const PlaylistDetail = lazy(() => import('./pages/PlaylistDetail'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const History = lazy(() => import('./pages/History'));
+const Stats = lazy(() => import('./pages/Stats'));
 const Upload = lazy(() => import('./pages/Upload'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -52,6 +53,7 @@ const App = () => {
           <Route path="/playlists/:id" element={<PlaylistDetail />} />
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/history" element={<History />} />
+          <Route path="/stats" element={<Stats />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/profile" element={<Profile />} />

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, Search, Music2, Heart, History, ListMusic } from 'lucide-react';
+import { Home, Search, Music2, Heart, History, ListMusic, BarChart3 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 const ITEMS = [
@@ -8,6 +8,7 @@ const ITEMS = [
   { to: '/library', label: 'Library', icon: Music2 },
   { to: '/favorites', label: 'Favorit', icon: Heart },
   { to: '/history', label: 'Riwayat', icon: History },
+  { to: '/stats', label: 'Statistik', icon: BarChart3 },
   { to: '/playlists', label: 'Playlist', icon: ListMusic },
 ];
 

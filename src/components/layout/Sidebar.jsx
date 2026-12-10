@@ -1,5 +1,5 @@
 import { NavLink, Link } from 'react-router-dom';
-import { Home, Search, Music2, Heart, ListMusic, Mic2, UploadCloud, ShieldCheck, History, Settings } from 'lucide-react';
+import { Home, Search, Music2, Heart, ListMusic, Mic2, UploadCloud, ShieldCheck, History, BarChart3, Settings } from 'lucide-react';
 import { useAuthStore, selectIsAdmin } from '../../stores/auth';
 import { initials, cn } from '../../lib/utils';
 
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/library', label: 'Library', icon: Music2 },
   { to: '/favorites', label: 'Favorit', icon: Heart },
   { to: '/history', label: 'Riwayat', icon: History },
+  { to: '/stats', label: 'Statistik', icon: BarChart3 },
   { to: '/playlists', label: 'Playlist', icon: ListMusic },
   { to: '/lyrics', label: 'Lirik', icon: Mic2 },
   { to: '/settings', label: 'Pengaturan', icon: Settings },

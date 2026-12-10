@@ -104,7 +104,8 @@ const stopPolling = () => {
 // One line per start, capped. The recent list dedupes, so it cannot show counts.
 const logPlay = (track) => {
   const plays = loadJson(PLAYS_KEY, []);
-  plays.push({ a: track.artist || '', at: Date.now() });
+  // `t` is the title: the stats page ranks tracks, and old rows without it are skipped.
+  plays.push({ a: track.artist || '', t: track.title || '', at: Date.now() });
   saveJson(PLAYS_KEY, plays.slice(-1000));
 };
 
