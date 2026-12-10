@@ -1,4 +1,5 @@
 import { getInnertube, json, parseDurationText, bestThumbnail } from './_innertube.js';
+import { limited } from './_limit.js';
 
 const fallbackThumb = (videoId) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
@@ -47,6 +48,7 @@ const mapListItem = (item) => {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (limited(req, res, 180)) return;
 
   const url = new URL(req.url, 'http://localhost');
   const videoId = (url.searchParams.get('videoId') || '').trim();

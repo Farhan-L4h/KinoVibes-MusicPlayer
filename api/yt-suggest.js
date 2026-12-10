@@ -1,7 +1,9 @@
 import { getInnertube, json } from './_innertube.js';
+import { limited } from './_limit.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (limited(req, res, 180)) return;
 
   const url = new URL(req.url, 'http://localhost');
   const q = (url.searchParams.get('q') || '').trim().slice(0, 100);

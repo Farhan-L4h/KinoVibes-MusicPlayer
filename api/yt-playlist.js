@@ -1,4 +1,5 @@
 import { getInnertube, json, parseDurationText, bestThumbnail } from './_innertube.js';
+import { limited } from './_limit.js';
 
 // Accepts a full YouTube / YouTube Music playlist URL or a bare playlist id.
 const extractPlaylistId = (raw) => {
@@ -35,6 +36,7 @@ const mapItem = (item) => {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (limited(req, res, 60)) return;
 
   const url = new URL(req.url, 'http://localhost');
   const raw = (url.searchParams.get('list') || '').trim().slice(0, 300);

@@ -1,4 +1,5 @@
 import { getInnertube, json, parseDurationText, bestThumbnail } from './_innertube.js';
+import { limited } from './_limit.js';
 
 const VALID_TYPES = new Set(['song', 'video', 'album', 'artist', 'playlist']);
 
@@ -39,6 +40,7 @@ const mapTwoRow = (item) => {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (limited(req, res, 90)) return;
 
   const url = new URL(req.url, 'http://localhost');
   const q = (url.searchParams.get('q') || '').trim().slice(0, 200);

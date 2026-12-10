@@ -1,4 +1,5 @@
 import { json } from './_innertube.js';
+import { limited } from './_limit.js';
 
 const LRCLIB = 'https://lrclib.net/api';
 const BETTER_LYRICS = 'https://lyrics-api.boidu.dev/getLyrics';
@@ -127,6 +128,7 @@ const pickBest = (results, duration) => {
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+  if (limited(req, res, 120)) return;
 
   const url = new URL(req.url, 'http://localhost');
   const title = (url.searchParams.get('title') || '').trim().slice(0, 200);
