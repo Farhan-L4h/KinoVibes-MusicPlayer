@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Check, X, Ban, ShieldOff, Gauge, Trash2, RefreshCw, Loader2, Search as SearchIcon, UserRound } from 'lucide-react';
 import { useAuthStore, selectIsAdmin, selectIsSuperadmin } from '../stores/auth';
-import { listUsers, setUserStatus, setUserBanned, setUserLimited, setUserRole, deleteUser } from '../services/adminApi';
+import { listUsers, setUserStatus, setUserBanned, setUserLimited, setUserRole, deleteUser, fetchClientErrors } from '../services/adminApi';
 import { initials, cn } from '../lib/utils';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -32,6 +32,15 @@ const Admin = () => {
   const [filter, setFilter] = useState('all');
   const [busyId, setBusyId] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [errors, setErrors] = useState(null);
+
+  const loadErrors = useCallback(async () => {
+    try {
+      setErrors(await fetchClientErrors());
+    } catch (err) {
+      setErrors([{ id: 'load', message: err.message }]);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setState('loading');
@@ -47,7 +56,8 @@ const Admin = () => {
 
   useEffect(() => {
     if (isAdmin) load();
-  }, [isAdmin, load]);
+    if (isAdmin) loadErrors();
+  }, [isAdmin, load, loadErrors]);
 
   // Optimistic patch: apply locally, roll back if the server rejects.
   const mutate = async (user, patch, fn) => {
@@ -267,6 +277,29 @@ const Admin = () => {
           })}
         </ul>
       )}
+
+      <section className="space-y-2 border-t border-kv-line pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-sm leading-relaxed">Error klien terbaru</h2>
+          <Button size="sm" variant="ghost" onClick={loadErrors}>
+            <RefreshCw size={14} /> Muat ulang
+          </Button>
+        </div>
+        {!errors && <p className="text-sm text-kv-ink-muted">Memuat…</p>}
+        {errors?.length === 0 && <p className="text-sm text-kv-ink-muted">Tidak ada error yang tercatat.</p>}
+        <ul className="space-y-1.5">
+          {(errors || []).map((e) => (
+            <li key={e.id} className="rounded-kv border border-kv-line bg-kv-surface px-3 py-2">
+              <p className="break-words text-sm">{e.message}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-kv-ink-muted">
+                {[e.kind, e.route, e.created_at && new Date(e.created_at).toLocaleString('id-ID')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <ConfirmModal
         open={!!confirmDelete}

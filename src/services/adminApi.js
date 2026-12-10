@@ -25,6 +25,17 @@ export const setUserStatus = async (id, status) => {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || 'Gagal menyetujui akun.');
 };
+// Client errors collected by /api/log; the route checks the admin role again.
+export const fetchClientErrors = async () => {
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) throw new Error('Sesi berakhir. Masuk ulang lalu coba lagi.');
+  const res = await fetch('/api/errors', { headers: { Authorization: `Bearer ${token}` } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || 'Gagal memuat error.');
+  return body.errors || [];
+};
+
 export const setUserBanned = (id, banned) => rpc('kv_admin_set_banned', { target: id, banned });
 export const setUserLimited = (id, limited) => rpc('kv_admin_set_limited', { target: id, limited });
 export const setUserRole = (id, role) => rpc('kv_admin_set_role', { target: id, new_role: role });
